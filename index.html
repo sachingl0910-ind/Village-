@@ -24,6 +24,20 @@
     </details>
   </header>
 
+  <div id="timer" data-stage="calm" hidden>
+    <span id="timer-note">Time left</span>
+    <strong id="timer-clock" role="timer">2:00</strong>
+  </div>
+
+  <div id="end-screen" role="alertdialog" aria-labelledby="end-title" hidden>
+    <div class="end-card">
+      <h2 id="end-title"></h2>
+      <p id="end-summary"></p>
+      <p id="end-score"></p>
+      <button id="play-again" type="button">Play again</button>
+    </div>
+  </div>
+
   <button id="minimap-button" type="button" aria-label="Open village map">
     <canvas id="minimap"></canvas>
     <span>Map &amp; routes (M / P)</span>
@@ -35,6 +49,7 @@
       <div class="map-side">
         <h2 id="map-title">Delivery destinations</h2>
         <div id="planner"></div>
+        <p class="map-note">The clock is paused while the map is open.</p>
         <ol id="legend"></ol>
         <button id="map-close" type="button">Close (Esc)</button>
       </div>
@@ -60,6 +75,7 @@
   <script src="js/input.js"></script>
   <script src="js/player.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/timer.js"></script>
   <script src="js/mail.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/game.js"></script>

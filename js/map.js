@@ -82,6 +82,7 @@ VM.createMap = (player) => {
   let openListener = () => {};
 
   function toggle(open = screen.hidden) {
+    if (open && !document.getElementById('end-screen').hidden) return;
     const opening = open && screen.hidden;
     screen.hidden = !open;
     if (opening) openListener();

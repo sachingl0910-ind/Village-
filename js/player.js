@@ -28,16 +28,12 @@ VM.Player = class {
 
     const beforeX = this.x;
     const beforeY = this.y;
-    // Small sub-steps let the player stop flush against walls. Each axis is tried
-    // separately so they slide along them.
+    // Small sub-steps stop the player passing through thin things. Overlaps are pushed
+    // back out, which slides them along walls and around corners and tree trunks.
     const steps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 2));
     for (let i = 0; i < steps; i++) {
-      const nextX = this.x + (this.vx * dt) / steps;
-      if (!VM.World.isBlocked(nextX, this.y, this.radius)) this.x = nextX;
-      else this.vx = 0;
-      const nextY = this.y + (this.vy * dt) / steps;
-      if (!VM.World.isBlocked(this.x, nextY, this.radius)) this.y = nextY;
-      else this.vy = 0;
+      const free = VM.World.resolve(this.x + (this.vx * dt) / steps, this.y + (this.vy * dt) / steps, this.radius);
+      if (free) ({ x: this.x, y: this.y } = free);
     }
 
     if (input.x || input.y) {

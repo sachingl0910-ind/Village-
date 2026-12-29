@@ -198,33 +198,69 @@ VM.World = (() => {
   const tufts = scatter(700, 4, (x, y) => ({ x, y }));
   const bushes = scatter(70, 26, (x, y) => ({ x, y, size: 0.7 + random() * 0.6 }));
 
-  // Anything solid: rectangles {x, y, w, h} and circles {x, y, r}.
-  const solidRects = [
-    ...houses.map((h) => ({ x: h.x + 6, y: h.y + h.h * 0.38, w: h.w - 12, h: h.h * 0.62 })),
-    ...fences.map((f) => (f.vertical ? { x: f.x - 5, y: f.y, w: 10, h: f.len } : { x: f.x, y: f.y - 8, w: f.len, h: 10 })),
-    ...benches.map((b) => ({ x: b.x - 30, y: b.y - 12, w: 60, h: 14 })),
+  // Solid shapes, fitted to what is drawn: rectangles, circles and ellipses.
+  const box = (left, top, right, bottom) => ({ type: 'box', left, top, right, bottom });
+  const circle = (x, y, r) => ({ type: 'oval', x, y, rx: r, ry: r });
+  const oval = (x, y, rx, ry) => ({ type: 'oval', x, y, rx, ry });
+  const solids = [
+    // Whole buildings, roof included, so the messenger never disappears inside one.
+    ...houses.map((h) => box(h.x, h.y + (h.type === 'chapel' ? -20 : 14), h.x + h.w, h.y + h.h)),
+    ...fences.map((f) => (f.vertical ? box(f.x - 5, f.y, f.x + 5, f.y + f.len) : box(f.x, f.y - 8, f.x + f.len, f.y + 2))),
+    ...benches.map((b) => box(b.x - 32, b.y - 18, b.x + 32, b.y + 2)),
+    ...trees.map((t) => circle(t.x, t.y - 5, 11 * t.size)),
+    ...bushes.map((b) => oval(b.x, b.y - 9 * b.size, 22 * b.size, 11 * b.size)),
+    ...lamps.map((l) => circle(l.x, l.y - 3, 7)),
+    ...mailboxes.map((m) => box(m.x - 12, m.y - 9, m.x + 12, m.y + 1)),
+    ...villagers.map((v) => circle(v.x, v.y - 4, 11)),
+    box(mailPoint.x - 18, mailPoint.y - 16, mailPoint.x + 18, mailPoint.y + 2),
+    box(well.x - 30, well.y - 36, well.x + 30, well.y),
+    oval(fountain.x, fountain.y + 5, fountain.r, 36),
+    oval(pond.x, pond.y, pond.rx + 4, pond.ry + 4),
   ];
-  const solidCircles = [
-    ...trees.map((t) => ({ x: t.x, y: t.y - 4, r: 13 * t.size })),
-    ...bushes.map((b) => ({ x: b.x, y: b.y - 6, r: 14 * b.size })),
-    ...lamps.map((l) => ({ x: l.x, y: l.y - 3, r: 7 })),
-    ...mailboxes.map((m) => ({ x: m.x, y: m.y - 3, r: 10 })),
-    { x: fountain.x, y: fountain.y, r: fountain.r },
-    { x: mailPoint.x, y: mailPoint.y - 4, r: 16 },
-    ...villagers.map((v) => ({ x: v.x, y: v.y - 4, r: 10 })),
-    { x: well.x, y: well.y - 12, r: 30 },
-  ];
+
+  // How to move a circle of radius r at (x, y) out of one shape, or null if clear of it.
+  function pushOut(s, x, y, r) {
+    if (s.type === 'oval') {
+      const dx = x - s.x;
+      const dy = y - s.y;
+      const k = Math.hypot(dx / (s.rx + r), dy / (s.ry + r));
+      if (k >= 1) return null;
+      return k ? { x: s.x + dx / (k - 1e-4), y: s.y + dy / (k - 1e-4) } : { x, y: s.y + s.ry + r + 0.01 };
+    }
+    if (x <= s.left - r || x >= s.right + r || y <= s.top - r || y >= s.bottom + r) return null;
+    const nx = Math.max(s.left, Math.min(x, s.right));
+    const ny = Math.max(s.top, Math.min(y, s.bottom));
+    const d = Math.hypot(x - nx, y - ny);
+    if (d >= r) return null;
+    // Outside the box: push straight away from the nearest point, which rounds off corners.
+    if (d > 0) return { x: nx + ((x - nx) * (r + 0.01)) / d, y: ny + ((y - ny) * (r + 0.01)) / d };
+    // Centre inside the box: leave by the nearest side.
+    return [
+      { x: s.left - r - 0.01, y, depth: x - s.left }, { x: s.right + r + 0.01, y, depth: s.right - x },
+      { x, y: s.top - r - 0.01, depth: y - s.top }, { x, y: s.bottom + r + 0.01, depth: s.bottom - y },
+    ].sort((a, b) => a.depth - b.depth)[0];
+  }
+
+  const outside = (x, y, r) => x < bounds.left + r || y < bounds.top + r || x > bounds.right - r || y > bounds.bottom - r;
 
   // Would a circle of radius r at (x, y) overlap something solid?
   function isBlocked(x, y, r) {
-    if (x < bounds.left + r || y < bounds.top + r || x > bounds.right - r || y > bounds.bottom - r) return true;
-    if (((x - pond.x) / (pond.rx + r)) ** 2 + ((y - pond.y) / (pond.ry + r)) ** 2 < 1) return true;
-    for (const s of solidRects) {
-      const nx = Math.max(s.x, Math.min(x, s.x + s.w));
-      const ny = Math.max(s.y, Math.min(y, s.y + s.h));
-      if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return true;
+    return outside(x, y, r) || solids.some((s) => pushOut(s, x, y, r));
+  }
+
+  // The nearest free spot to where the messenger wants to be, or null if wedged.
+  function resolve(x, y, r) {
+    for (let pass = 0; pass < 4; pass++) {
+      x = Math.max(bounds.left + r, Math.min(bounds.right - r, x));
+      y = Math.max(bounds.top + r, Math.min(bounds.bottom - r, y));
+      let moved = false;
+      for (const s of solids) {
+        const out = pushOut(s, x, y, r);
+        if (out) { ({ x, y } = out); moved = true; }
+      }
+      if (!moved) return { x, y };
     }
-    return solidCircles.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < (r + c.r) ** 2);
+    return isBlocked(x, y, r) ? null : { x, y };
   }
 
   function placeName(x, y) {
@@ -244,6 +280,6 @@ VM.World = (() => {
     width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: { x: 1200, y: 1010 },
-    makeRandom, isBlocked, placeName,
+    makeRandom, isBlocked, resolve, placeName,
   };
 })();

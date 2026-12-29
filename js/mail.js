@@ -1,7 +1,7 @@
 // Letters, route planning, scoring and the mail HUD.
 window.VM = window.VM || {};
 
-VM.createMail = (player, map) => {
+VM.createMail = (player, map, timer) => {
   const W = VM.World;
   const Routes = VM.Routes;
   const REACH = 60; // how close the messenger must be to interact
@@ -16,6 +16,7 @@ VM.createMail = (player, map) => {
   const letters = W.villagers.map((v) => ({ villager: v, place: v.place, to: v.name, text: v.message, delivered: false }));
   let collected = false;
   let score = 0;
+  let over = false; // the round has ended, won or lost
 
   let target = null; // letter being delivered
   let options = []; // routes offered for it
@@ -62,6 +63,7 @@ VM.createMail = (player, map) => {
     $('score').textContent = score;
     $('route-status').textContent = !collected ? 'Collect the mail at the Post Office.'
       : !waiting.length ? 'Round complete!'
+      : over ? 'Out of time.'
       : chosen ? 'To ' + target.to + ' · ' + chosen.label + ' · hazards hit: ' + trip.hit.size
       : 'Press P to plan your next route.';
 
@@ -142,8 +144,9 @@ VM.createMail = (player, map) => {
   const canCollect = () => !collected && near(W.mailPoint.x, W.mailPoint.y);
 
   function interact() {
-    if (map.isOpen() || !canCollect()) return;
+    if (over || map.isOpen() || !canCollect()) return;
     collected = true;
+    timer.start();
     startTrip();
     refresh();
     say('You collected ' + letters.length + ' letters. Choose who to visit first.');
@@ -151,7 +154,7 @@ VM.createMail = (player, map) => {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || map.isOpen()) return;
+    if (over || e.ctrlKey || e.metaKey || e.altKey || e.repeat || map.isOpen()) return;
     if (e.code !== 'KeyE' && e.code !== 'Space') return;
     e.preventDefault();
     interact();
@@ -194,7 +197,29 @@ VM.createMail = (player, map) => {
     options = [];
     startTrip();
     refresh();
+    if (all) finish(true);
   }
+
+  // Ends the round, either with every letter delivered or with the clock at zero.
+  function finish(won) {
+    over = true;
+    timer.stop();
+    target = chosen = null;
+    options = [];
+    map.toggle(false);
+    card.hidden = toast.hidden = button.hidden = true;
+    const done = letters.filter((l) => l.delivered).length;
+    $('end-title').textContent = won ? '★ All messages delivered!' : "⏰ Time's up!";
+    $('end-summary').textContent = done + ' of ' + letters.length + ' messages delivered'
+      + (won ? ' with ' + Math.ceil(timer.remaining()) + ' seconds to spare.' : '.');
+    $('end-score').textContent = 'Score: ' + score;
+    $('end-screen').hidden = false;
+    $('play-again').focus();
+    refresh();
+  }
+
+  timer.onExpire(() => finish(false));
+  $('play-again').addEventListener('click', () => window.location.reload());
 
   const reached = (v) => near(v.x, v.y) || near(...door(v.place));
 
@@ -210,6 +235,7 @@ VM.createMail = (player, map) => {
 
   // Tracks the trip, applies hazards, delivers on arrival and updates the action button.
   function update() {
+    if (over) return;
     const step = Math.hypot(player.x - last[0], player.y - last[1]);
     last = [player.x, player.y];
     const hazard = W.hazards.find((h) => Math.hypot(player.x - h.x, player.y - h.y) < h.r);
@@ -271,5 +297,5 @@ VM.createMail = (player, map) => {
   const next = () => ({ letter: target, route: chosen });
 
   refresh();
-  return { update, draw, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
+  return { update, draw, isOver: () => over, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
 };

@@ -13,7 +13,8 @@
   const player = new VM.Player(World.spawn.x, World.spawn.y);
   const map = VM.createMap(player);
   const idle = { x: 0, y: 0, run: false };
-  const mail = VM.createMail(player, map);
+  const timer = VM.createTimer(120); // seconds to deliver everything
+  const mail = VM.createMail(player, map, timer);
   map.onOpen(mail.onMapOpen);
   const guide = VM.createGuide(player, mail);
 
@@ -92,10 +93,13 @@
 
   function frame(now) {
     // Cap the step so a background tab cannot teleport the player through walls.
-    const dt = clamp((now - last) / 1000, 0, 0.033);
+    const elapsed = (now - last) / 1000;
+    const dt = clamp(elapsed, 0, 0.033);
     last = now;
 
-    player.update(dt, map.isOpen() ? idle : input.read());
+    // The clock uses real time, but stops for the map and does not jump after a hidden tab.
+    if (!map.isOpen()) timer.tick(clamp(elapsed, 0, 0.25));
+    if (!mail.isOver()) player.update(dt, map.isOpen() ? idle : input.read());
     updateCamera(dt);
     render(now / 1000);
     mail.update();
