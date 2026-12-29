@@ -9,6 +9,7 @@ VM.Player = class {
     this.speed = 170; // world units per second
     this.drag = 1; // below 1 while wading through a hazard
     this.bumps = 0; // collisions with solid things
+    this.crashes = 0; // bumps taken head-on while running
     this.contact = 0; // time before touching something counts as a new bump
     this.safe = 0; // recovery time after being hit; the messenger blinks
     this.facing = 'down';
@@ -35,17 +36,22 @@ VM.Player = class {
     // back out, which slides them along walls and around corners and tree trunks.
     const steps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 2));
     let hit = false;
+    let crash = false;
     for (let i = 0; i < steps; i++) {
       const wantX = this.x + (this.vx * dt) / steps;
       const wantY = this.y + (this.vy * dt) / steps;
       const free = VM.World.resolve(wantX, wantY, this.radius);
       // Only running into something counts. A light brush barely moves the player back.
       if (!free || Math.hypot(free.x - wantX, free.y - wantY) > (70 * dt) / steps) hit = true;
+      if (input.run && (!free || Math.hypot(free.x - wantX, free.y - wantY) > (170 * dt) / steps)) crash = true;
       if (free) ({ x: this.x, y: this.y } = free);
     }
     // Leaning on a wall is one bump, not one per frame.
     if (hit) {
-      if (this.contact <= 0) this.bumps++;
+      if (this.contact <= 0) {
+        this.bumps++;
+        if (crash) this.crashes++;
+      }
       this.contact = 0.5;
     } else this.contact -= dt;
 
