@@ -15,8 +15,20 @@ VM.World = (() => {
   const spots = (list) => list.map(([x, y]) => ({ x, y }));
 
   // Moving obstacles. Patrols travel from one point to the other and back; r is the danger radius.
-  const patrol = (type, name, from, to, speed, pause, stage = 1) => ({ type, name, from, to, speed, pause, stage, r: { cart: 22, sheep: 20, barrel: 15 }[type] });
-  const spout = (at, offset, stage) => ({ type: 'spout', name: 'burst pipe', from: at, to: at, quiet: 2.5, warn: 1.2, spray: 1.8, offset, stage, r: 26 });
+  const SIZES = { cart: [24, 11], sheep: [20, 10], barrel: [14, 9], dog: [15, 8], goose: [12, 8], cow: [25, 11], spout: [22, 14] };
+  const sized = (type) => ({ type, rx: SIZES[type][0], ry: SIZES[type][1], r: SIZES[type][0] });
+  const patrol = (type, name, from, to, speed, pause, stage = 1) => ({ ...sized(type), name, from, to, speed, pause, stage });
+  const spout = (at, offset, stage) => ({ ...sized('spout'), name: 'burst pipe', from: at, to: at, quiet: 2.5, warn: 1.2, spray: 1.8, offset, stage });
+  // Animals wander anywhere inside a zone [left, top, right, bottom].
+  const roam = (type, name, zone, speed, stage) => {
+    const [x1, y1, x2, y2] = zone;
+    const flat = x2 - x1 >= y2 - y1;
+    const from = flat ? [x1, (y1 + y2) / 2] : [(x1 + x2) / 2, y1];
+    const to = flat ? [x2, (y1 + y2) / 2] : [(x1 + x2) / 2, y2];
+    return { ...sized(type), name, zone, from, to, speed, stage };
+  };
+  // Something falls across the road at one of several spots [x, y, roadRunsUpAndDown].
+  const blockage = (name, spots, first, stage) => ({ name, spots, warn: 4, stage, stage_: 'away', left: first, x: -999, y: -999, vertical: false, closed: false });
 
   const gate = (x, y, vertical, offset, stage) => ({ x, y, vertical, offset, stage, open: 14, shut: 9, closed: false, left: 14 - offset });
   const pair = (a, b, stage) => [gate(...a, 0, stage), gate(...b, 11.5, stage)];
@@ -170,6 +182,10 @@ VM.World = (() => {
       spout([1980, 1240], 0, 3),
       patrol('cart', 'hay cart', [1300, 1860], [1850, 1860], 95, 1, 2),
       patrol('barrel', 'rolling barrel', [2600, 500], [2600, 800], 125, 0.8, 3),
+      roam('dog', 'stray dog', [1400, 1340, 1620, 1380], 70, 1),
+      roam('goose', 'loose goose', [2300, 405, 2540, 435], 55, 2),
+      roam('cow', 'wandering cow', [520, 1845, 740, 1875], 35, 2),
+      roam('dog', 'stray dog', [2585, 1450, 2615, 1700], 75, 3),
       spout([765, 700], 2.5, 3),
     ],
     // `vertical` means the gate sits on a road running up and down.
@@ -177,6 +193,8 @@ VM.World = (() => {
       ...pair([1900, 900, false], [1900, 420, false], 1),
       ...pair([1200, 1150, true], [765, 1050, true], 2),
       ...pair([1980, 1080, true], [2600, 1100, true], 3),
+      blockage('Fallen tree', [[700, 900, false], [1750, 1360, false], [2200, 420, false]], 6, 2),
+      blockage('Fallen branch', [[420, 1180, true], [2050, 1860, false], [2460, 1360, false]], 9, 3),
     ],
     labels: [
       ['North Road', 1010, 420], ['Market Road', 600, 900], ['South Road', 1420, 1360],

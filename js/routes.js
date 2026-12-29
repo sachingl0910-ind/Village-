@@ -76,6 +76,9 @@ VM.Routes = (() => {
     return false;
   }));
 
+  // Seconds a gate or blockage may hold you up.
+  const delay = (g) => (g.closed ? g.left : g.stage_ === 'warning' ? 12 : 0);
+
   const gatesOn = (points) => W.gates.filter((g) => {
     const b = W.gateBox(g);
     return points.some((p, i) => {
@@ -147,7 +150,7 @@ VM.Routes = (() => {
     const used = new Map(); // how often each street is already on a suggested route
     const streetKey = (a, b) => [key(a), key(b)].sort().join('|');
     const danger = (a, b) => hazardsOn([a, b]).length * 1500
-      + gatesOn([a, b]).reduce((sum, g) => sum + (g.closed ? g.left * 170 : 0), 0); // waiting costs distance
+      + gatesOn([a, b]).reduce((sum, g) => sum + delay(g) * 170, 0); // waiting costs distance
 
     function add(cost) {
       const points = search(list, from, to, cost);
@@ -177,7 +180,7 @@ VM.Routes = (() => {
     }
 
     const shortest = Math.min(...routes.map((r) => r.length));
-    const trouble = (r) => r.hazards.length + gatesOn(r.points).filter((g) => g.closed).length;
+    const trouble = (r) => r.hazards.length + gatesOn(r.points).filter((g) => delay(g)).length;
     const safest = [...routes].sort((a, b) => trouble(a) - trouble(b) || a.length - b.length)[0];
     const first = routes.find((r) => r.length <= shortest + 1);
     for (const r of routes) {
@@ -189,5 +192,5 @@ VM.Routes = (() => {
     return routes;
   }
 
-  return { plan, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
+  return { plan, delay, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
 })();

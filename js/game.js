@@ -105,7 +105,7 @@
     render(now / 1000);
     if (!map.isOpen() && !mail.isOver()) movers.update(dt, player);
     mail.update();
-    mail.checkDanger(movers.hit(player.x, player.y, 10), dt);
+    mail.checkDanger(movers.hit(player.x, player.y), dt);
     tutorial.update();
     map.draw(mail.mapRoutes(), mail.showOnMap);
 

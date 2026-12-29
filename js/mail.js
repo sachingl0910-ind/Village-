@@ -135,9 +135,11 @@ VM.createMail = (player, map, timer) => {
       const moving = [...new Set(Routes.moversOn(route.points).map((m) => m.name))];
       const risks = (route.hazards.length ? route.hazards.map((h) => h.name).join(', ') : 'no hazards')
         + (moving.length ? ' · moving: ' + moving.join(', ') : '')
-        + Routes.gatesOn(route.points).map((g) => g.closed
-          ? ' · gate SHUT, opens in ' + Math.ceil(g.left) + 's'
-          : ' · gate open, shuts in ' + Math.ceil(g.left) + 's').join('');
+        + Routes.gatesOn(route.points).map((g) => {
+          const s = ' ' + Math.ceil(g.left) + 's';
+          if (g.spots) return g.closed ? ' · ' + g.name + ' BLOCKS it, clear in' + s : ' · ' + g.name + ' coming in' + s;
+          return g.closed ? ' · gate SHUT, opens in' + s : ' · gate open, shuts in' + s;
+        }).join('');
       pick.append(element('strong', route.label + ' · ' + paces(route.length) + ' paces'), element('span', risks));
       for (const type of ['mouseenter', 'focus']) pick.addEventListener(type, () => { preview = i; });
       for (const type of ['mouseleave', 'blur']) pick.addEventListener(type, () => { preview = -1; });
@@ -161,7 +163,7 @@ VM.createMail = (player, map, timer) => {
   function follow(route) {
     chosen = route;
     const cost = (r) => r.length + r.hazards.length * 300
-      + Routes.gatesOn(r.points).reduce((sum, g) => sum + (g.closed ? g.left * 170 : 0), 0);
+      + Routes.gatesOn(r.points).reduce((sum, g) => sum + Routes.delay(g) * 170, 0);
     const efficiency = cost(route) / Math.min(...options.map(cost)) - 1;
     trip.choice[target.place.id] ??= Math.round(CHOICE_MAX * Math.max(0, 1 - 3 * efficiency));
     // Speed limits are fixed by the first route planned for this recipient.
@@ -277,7 +279,7 @@ VM.createMail = (player, map, timer) => {
         : 'Speed bonus time is up';
     }
     const shut = chosen && !over && Routes.gatesOn(chosen.points).find((g) => g.closed && Math.hypot(player.x - g.x, player.y - g.y) < 500);
-    if (shut) live = 'Gate shut ahead: ' + Math.ceil(shut.left) + 's. Wait, or press P to re-route. ' + live;
+    if (shut) live = (shut.spots ? shut.name + ' ahead: ' : 'Gate shut ahead: ') + Math.ceil(shut.left) + 's. Wait, or press P to re-route. ' + live;
     const last = results[results.length - 1];
     const record = last ? performanceText() + ' · Last +' + last.points : '';
     for (const [id, text] of [['trip-status', live], ['performance', record]]) {
@@ -382,7 +384,7 @@ VM.createMail = (player, map, timer) => {
     if (over) return;
     const step = Math.hypot(player.x - last[0], player.y - last[1]);
     last = [player.x, player.y];
-    const hazard = W.hazards.find((h) => Math.hypot(player.x - h.x, player.y - h.y) < h.r);
+    const hazard = W.hazards.find((h) => ((player.x - h.x) / (h.r * 0.9)) ** 2 + ((player.y - h.y) / (h.r * 0.6)) ** 2 < 1);
     player.drag = hazard ? 0.45 : 1;
 
     if (collected && letters.some((l) => !l.delivered)) {
