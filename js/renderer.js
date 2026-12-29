@@ -361,13 +361,15 @@ VM.Renderer = (() => {
 
   function drawVillager(c, v, time) {
     const { x, y } = v;
-    const bob = Math.sin(time * 2 + v.id) * 1.2;
+    const cheering = v.cheer > 0;
+    const hop = cheering ? Math.abs(Math.sin(v.cheer * 9)) * 12 : 0;
+    const bob = Math.sin(time * 2 + v.id) * 1.2 - hop;
     shadow(c, x, y, 13, 5);
     for (const dx of [-5, 5]) {
-      stroke(c, [[x + dx, y - 16], [x + dx, y - 4]], 6, '#4f4660');
-      ellipse(c, x + dx, y - 3, 5, 3.5, '#4a2f1b');
+      stroke(c, [[x + dx, y - 16 - hop], [x + dx, y - 4 - hop]], 6, '#4f4660');
+      ellipse(c, x + dx, y - 3 - hop, 5, 3.5, '#4a2f1b');
     }
-    for (const dx of [-1, 1]) stroke(c, [[x + dx * 9, y - 30 + bob], [x + dx * 13, y - 19 + bob]], 5, v.shirt);
+    for (const dx of [-1, 1]) stroke(c, [[x + dx * 9, y - 30 + bob], [x + dx * (cheering ? 18 : 13), y + (cheering ? -48 : -19) + bob]], 5, v.shirt);
     rect(c, x - 10, y - 36 + bob, 20, 23, v.shirt, 7);
     ellipse(c, x, y - 45 + bob, 11, 11, '#f2c49b');
     ellipse(c, x, y - 53 + bob, 11, 5, v.hair);

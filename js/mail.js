@@ -1,7 +1,7 @@
 // Letters, route planning, scoring and the mail HUD.
 window.VM = window.VM || {};
 
-VM.createMail = (player, map, timer) => {
+VM.createMail = (player, map, timer, emit = () => {}) => {
   const W = VM.World;
   const Routes = VM.Routes;
   const REACH = 60; // how close the messenger must be to interact
@@ -179,6 +179,7 @@ VM.createMail = (player, map, timer) => {
     trip.par[target.place.id] ??= limits(Math.min(...Routes.plan(trip.from, door(target.place)).map((r) => r.length)));
     map.toggle(false);
     refresh();
+    emit('route');
     say('Route set. Follow the dotted line to ' + target.to + '.');
   }
 
@@ -198,6 +199,7 @@ VM.createMail = (player, map, timer) => {
   function interact() {
     if (over || map.isOpen() || !canCollect()) return;
     collected = true;
+    emit('collect');
     timer.start();
     startTrip();
     refresh();
@@ -266,6 +268,7 @@ VM.createMail = (player, map, timer) => {
     });
     score += points;
     letter.delivered = true;
+    emit('deliver', letter.villager);
     const done = letters.filter((l) => l.delivered).length;
     const all = done === letters.length;
     $('confirm-title').textContent = all ? '★ All messages delivered!' : '✓ Message delivered! +' + points;
@@ -282,6 +285,7 @@ VM.createMail = (player, map, timer) => {
     cardTimer = setTimeout(() => { card.hidden = true; }, all ? 12000 : 6000);
     if (!all && round() > before) {
       W.setStage(round());
+      emit('round');
       $('confirm-progress').textContent = 'Round ' + round() + ' unlocked: farther houses, more gates and hazards. Press P.';
     }
     target = chosen = null;
@@ -381,6 +385,7 @@ VM.createMail = (player, map, timer) => {
     const passed = won && W.level === 1;
     $('next-level').hidden = !passed;
     $('end-screen').hidden = false;
+    emit(won ? 'win' : 'lose');
     $(passed ? 'next-level' : 'play-again').focus();
     refresh();
   }
@@ -428,6 +433,7 @@ VM.createMail = (player, map, timer) => {
     safeFor = RECOVER;
     player.safe = RECOVER;
     say('Ouch, ' + cause + '! −1 life, −' + HIT_SECONDS + ' seconds.');
+    emit('hit');
     const flash = $('hurt');
     flash.hidden = false;
     setTimeout(() => { flash.hidden = true; }, 500);
@@ -461,6 +467,7 @@ VM.createMail = (player, map, timer) => {
       distance += step;
       if (hazard && !trip.hit.has(hazard)) {
         trip.hit.add(hazard);
+        if (hazard.type === 'mud') emit('splash');
         // Animals bite; mud and broken carts only slow you down.
         if ((hazard.type === 'dog' || hazard.type === 'geese') && !safeFor) loseLife('attacked by the ' + hazard.name);
         else {

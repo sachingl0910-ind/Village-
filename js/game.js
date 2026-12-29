@@ -14,7 +14,9 @@
   const map = VM.createMap(player);
   const idle = { x: 0, y: 0, run: false };
   const timer = VM.createTimer(World.seconds);
-  const mail = VM.createMail(player, map, timer);
+  const audio = VM.createAudio();
+  const effects = VM.createEffects(player, audio);
+  const mail = VM.createMail(player, map, timer, effects.emit);
   map.onOpen(mail.onMapOpen);
   const guide = VM.createGuide(player, mail);
   const movers = VM.createMovers();
@@ -81,6 +83,7 @@
     const nextStop = mail.next().letter;
     Renderer.drawMarkers(ctx, time, mail.isPending, nextStop && nextStop.place.id); // on top, so trees never hide them
     guide.drawWorld(ctx, time);
+    effects.drawWorld(ctx);
     mail.draw(ctx, time);
 
     // Screen-space overlay.
@@ -106,8 +109,10 @@
     if (!map.isOpen() && !mail.isOver()) movers.update(dt, player);
     mail.update();
     mail.checkDanger(movers.hit(player.x, player.y), dt);
+    if (!map.isOpen()) effects.update(dt, timer);
     tutorial.update();
     map.draw(mail.mapRoutes(), mail.showOnMap);
+    effects.drawScreen();
 
     const name = World.placeName(player.x, player.y);
     if (name !== place) placeLabel.textContent = place = name;

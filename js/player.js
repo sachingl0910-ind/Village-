@@ -12,6 +12,7 @@ VM.Player = class {
     this.crashes = 0; // bumps taken head-on while running
     this.contact = 0; // time before touching something counts as a new bump
     this.safe = 0; // recovery time after being hit; the messenger blinks
+    this.pose = null; // short animation: reaching for mail, or cheering
     this.facing = 'down';
     this.walk = 0; // position in the step cycle
     this.stride = 0; // 0 = standing, 1 = full step
@@ -96,7 +97,10 @@ VM.Player = class {
 
     c.save();
     if (this.safe > 0 && Math.sin(this.safe * 25) > 0) c.globalAlpha *= 0.35;
-    c.translate(this.x, this.y);
+    const pose = this.pose;
+    // Cheering is a run of little hops; the shadow stays on the ground.
+    const jump = pose && pose.name === 'cheer' ? Math.abs(Math.sin((pose.length - pose.left) * 9)) * 14 : 0;
+    c.translate(this.x, this.y - jump);
     if (this.facing === 'left') c.scale(-1, 1);
 
     // Legs and boots.
@@ -115,7 +119,7 @@ VM.Player = class {
 
     // Arms, tunic and belt.
     const swing = side ? step * 8 : step * 2.5;
-    if (!side) {
+    if (!side && !pose) {
       stroke(c, [[-10, -33], [-14, -21 + swing]], 6, '#d6483c');
       stroke(c, [[10, -33], [14, -21 - swing]], 6, '#d6483c');
       ellipse(c, -14, -20 + swing, 3.5, 3.5, '#f2c49b');
@@ -123,7 +127,15 @@ VM.Player = class {
     }
     rect(c, -11, -38, 22, 23, '#d6483c', 7);
     rect(c, -11, -22, 22, 4, '#4a2f1b');
-    if (side) {
+    if (pose) {
+      // Raised arms: straight up to cheer, held forward to take or hand over letters.
+      const up = pose.name === 'cheer';
+      for (const dx of [-1, 1]) {
+        const hand = up ? [dx * 18, -54 - Math.sin(time * 14) * 3] : [dx * 9 + (side ? 14 : 0), -30];
+        stroke(c, [[dx * 9, -33], hand], 6, '#d6483c');
+        ellipse(c, hand[0], hand[1], 3.5, 3.5, '#f2c49b');
+      }
+    } else if (side) {
       stroke(c, [[0, -32], [swing, -21]], 6, '#b93a30');
       ellipse(c, swing, -20, 3.5, 3.5, '#f2c49b');
     }

@@ -198,6 +198,24 @@ html, body {
 #next-level { margin: 16px 8px 0 0; padding: 10px 26px; font-weight: bold; background: #9fe08a; border: 2px solid #3d8a52; border-radius: 24px; }
 #next-level[hidden] { display: none; }
 
+/* ---------- Sound, particles and transitions ---------- */
+#sound { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); padding: 6px 12px; font-size: 12px; background: #fff4d6; border: 2px solid #8a5a32; border-radius: 18px; }
+#fx { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+@media (max-width: 700px) { #sound { bottom: 190px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  #confirm:not([hidden]), #toast:not([hidden]), #action:not([hidden]), #coach:not([hidden]) { animation: rise 0.3s ease-out; }
+  #map-screen:not([hidden]), #end-screen:not([hidden]) { animation: fade 0.35s ease-out; }
+  .map-card, .end-card { animation: pop 0.35s ease-out; }
+  .end-card h2 { animation: pop 0.6s 0.2s backwards; }
+  #game { animation: fade 0.8s ease-out; }
+  #game.shake { animation: shake 0.4s; }
+}
+/* The animations move `translate` and `scale`, so centring with transform is kept. */
+@keyframes rise { from { opacity: 0; translate: 0 16px; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; scale: 0.85; } }
+
 /* ---------- Minimap and full map ---------- */
 button { font: inherit; color: #4a2f1b; cursor: pointer; }
 
