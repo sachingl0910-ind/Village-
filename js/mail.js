@@ -264,8 +264,12 @@ VM.createMail = (player, map) => {
     return preview >= 0 && list[preview] ? [list[preview]] : list;
   }
 
-  const isDelivered = (id) => letters.some((l) => l.place.id === id && l.delivered);
+  // A destination is pending once its letter is in the bag and not yet handed over.
+  const isPending = (id) => collected && letters.some((l) => l.place.id === id && !l.delivered);
+  // Until the mail is collected the map labels every destination; after that only pending ones.
+  const showOnMap = (id) => !collected || isPending(id);
+  const next = () => ({ letter: target, route: chosen });
 
   refresh();
-  return { update, draw, isDelivered, mapRoutes, onMapOpen, chosenRoute: () => chosen };
+  return { update, draw, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
 };

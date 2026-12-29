@@ -15,6 +15,7 @@
   const idle = { x: 0, y: 0, run: false };
   const mail = VM.createMail(player, map);
   map.onOpen(mail.onMapOpen);
+  const guide = VM.createGuide(player, mail);
 
   const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
   const camera = { x: player.x, y: player.y };
@@ -75,11 +76,14 @@
     }
     if (!playerDrawn) player.draw(ctx, time);
 
-    Renderer.drawMarkers(ctx, time, mail.isDelivered); // on top, so trees never hide them
+    const nextStop = mail.next().letter;
+    Renderer.drawMarkers(ctx, time, mail.isPending, nextStop && nextStop.place.id); // on top, so trees never hide them
+    guide.drawWorld(ctx, time);
     mail.draw(ctx, time);
 
     // Screen-space overlay.
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    guide.drawScreen(ctx, view, camera);
     input.draw(ctx);
   }
 
@@ -95,7 +99,7 @@
     updateCamera(dt);
     render(now / 1000);
     mail.update();
-    map.draw(mail.mapRoutes());
+    map.draw(mail.mapRoutes(), mail.showOnMap);
 
     const name = World.placeName(player.x, player.y);
     if (name !== place) placeLabel.textContent = place = name;

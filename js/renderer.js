@@ -239,11 +239,24 @@ VM.Renderer = (() => {
     c.fillText(id, x, y + 1);
   }
 
-  function drawMarkers(c, time, isDelivered) {
+  // Markers over the houses still waiting for a letter. The next stop is larger and ringed.
+  function drawMarkers(c, time, isPending, nextId) {
     for (const h of W.destinations) {
-      const offset = h.type ? h.w / 2 + 8 : 0; // keep clear of the spire and sails
-      drawMarker(c, h.x + h.w / 2 + offset, h.y - 14 + Math.sin(time * 2.5 + h.id) * 4,
-        isDelivered(h.id) ? '✓' : h.id, h.roof, 17);
+      if (!isPending(h.id)) continue;
+      const next = h.id === nextId;
+      const radius = next ? 22 : 17;
+      const x = h.x + h.w / 2 + (h.type ? h.w / 2 + 8 : 0); // keep clear of the spire and sails
+      const y = h.y - (next ? 26 : 14) + Math.sin(time * (next ? 5 : 2.5) + h.id) * (next ? 7 : 4);
+      if (next) {
+        const pulse = (time * 1.2) % 1;
+        ellipse(c, x, y, radius + 6 + pulse * 16, radius + 6 + pulse * 16, `rgba(255, 216, 77, ${0.7 * (1 - pulse)})`);
+        ellipse(c, x, y, radius + 7, radius + 7, '#ffd84d');
+      }
+      drawMarker(c, x, y, h.id, h.roof, radius);
+      // Small envelope: a letter is waiting here.
+      rect(c, x + radius - 6, y - radius - 6, 22, 16, '#8a5a32', 3);
+      rect(c, x + radius - 4, y - radius - 4, 18, 12, '#fff8e6', 2);
+      stroke(c, [[x + radius - 3, y - radius - 3], [x + radius + 5, y - radius + 3], [x + radius + 13, y - radius - 3]], 1.5, '#d6483c');
     }
   }
 
