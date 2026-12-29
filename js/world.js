@@ -6,7 +6,9 @@ VM.World = (() => {
   const height = 1800;
 
   const square = { x: 1200, y: 900, r: 190 };
-  const pond = { x: 2150, y: 1440, rx: 170, ry: 110 };
+  const pond = { x: 2050, y: 1440, rx: 170, ry: 110 };
+  // The playable area. The forest outside it is scenery only.
+  const bounds = { left: 150, top: 160, right: 2250, bottom: 1690 };
   const field = { x: 180, y: 1410, w: 380, h: 240 };
 
   const roads = [
@@ -40,7 +42,7 @@ VM.World = (() => {
     [[900, 1280], [900, 1335], [1200, 1335]],
     [[1550, 1250], [1550, 1310], [1200, 1310]],
     [[1940, 1220], [1940, 1265], [1780, 1265], [1780, 900]],
-    [[2150, 900], [2150, 1340]],
+    [[2090, 900], [2090, 1345]],
     [[340, 900], [340, 1405]],
   ].map((points) => ({ width: 46, points }));
 
@@ -48,7 +50,7 @@ VM.World = (() => {
   const well = { x: 760, y: 1030 };
   const lamps = [[1075, 775], [1325, 775], [1075, 1025], [1325, 1025], [560, 830], [1700, 970], [2070, 830]]
     .map(([x, y]) => ({ x, y }));
-  const benches = [[1100, 735], [1300, 735], [2030, 1310]].map(([x, y]) => ({ x, y }));
+  const benches = [[1100, 735], [1300, 735], [1990, 1312]].map(([x, y]) => ({ x, y }));
   const mailboxes = [[655, 690], [1140, 1130]].map(([x, y]) => ({ x, y }));
 
   // Fence around the farm field, with a gate gap on the top edge.
@@ -59,6 +61,17 @@ VM.World = (() => {
     { x: field.x, y: field.y, len: field.h, vertical: true },
     { x: field.x + field.w, y: field.y, len: field.h, vertical: true },
   ];
+
+  // Village boundary fence, in short pieces so it layers correctly around the player.
+  const PIECE = 64;
+  for (let x = bounds.left; x < bounds.right; x += PIECE) {
+    const len = Math.min(PIECE, bounds.right - x);
+    fences.push({ x, y: bounds.top, len, vertical: false }, { x, y: bounds.bottom, len, vertical: false });
+  }
+  for (let y = bounds.top; y < bounds.bottom; y += PIECE) {
+    const len = Math.min(PIECE, bounds.bottom - y);
+    fences.push({ x: bounds.left, y, len, vertical: true }, { x: bounds.right, y, len, vertical: true });
+  }
 
   // Seeded random numbers, so the village looks the same on every visit.
   function makeRandom(seed) {
@@ -154,7 +167,7 @@ VM.World = (() => {
 
   // Would a circle of radius r at (x, y) overlap something solid?
   function isBlocked(x, y, r) {
-    if (x < r || y < r || x > width - r || y > height - r) return true;
+    if (x < bounds.left + r || y < bounds.top + r || x > bounds.right - r || y > bounds.bottom - r) return true;
     if (((x - pond.x) / (pond.rx + r)) ** 2 + ((y - pond.y) / (pond.ry + r)) ** 2 < 1) return true;
     for (const s of solidRects) {
       const nx = Math.max(s.x, Math.min(x, s.x + s.w));
@@ -178,7 +191,7 @@ VM.World = (() => {
   }
 
   return {
-    width, height, square, pond, field, roads, paths, houses, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: { x: 1200, y: 1010 },
     makeRandom, isBlocked, placeName,

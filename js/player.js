@@ -8,36 +8,73 @@ VM.Player = class {
     this.radius = 12;
     this.speed = 170; // world units per second
     this.facing = 'down';
-    this.walk = 0;
-    this.moving = false;
+    this.walk = 0; // position in the step cycle
+    this.stride = 0; // 0 = standing, 1 = full step
+    this.vx = 0;
+    this.vy = 0;
+    this.running = false;
+    this.puffs = []; // dust kicked up while running
+    this.puffTimer = 0;
   }
 
   update(dt, input) {
-    const speed = this.speed * (input.run ? 1.7 : 1);
+    const top = this.speed * (input.run ? 1.7 : 1);
+    // Ease the velocity towards the target, so starting, stopping and turning are smooth.
+    const blend = 1 - Math.exp(-(input.x || input.y ? 12 : 16) * dt);
+    this.vx += (input.x * top - this.vx) * blend;
+    this.vy += (input.y * top - this.vy) * blend;
+    if (!input.x && !input.y && Math.hypot(this.vx, this.vy) < 4) this.vx = this.vy = 0;
+
     const beforeX = this.x;
     const beforeY = this.y;
+    // Small sub-steps let the player stop flush against walls. Each axis is tried
+    // separately so they slide along them.
+    const steps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 2));
+    for (let i = 0; i < steps; i++) {
+      const nextX = this.x + (this.vx * dt) / steps;
+      if (!VM.World.isBlocked(nextX, this.y, this.radius)) this.x = nextX;
+      else this.vx = 0;
+      const nextY = this.y + (this.vy * dt) / steps;
+      if (!VM.World.isBlocked(this.x, nextY, this.radius)) this.y = nextY;
+      else this.vy = 0;
+    }
 
-    // Each axis is tried separately so the player slides along walls.
-    const nextX = this.x + input.x * speed * dt;
-    if (!VM.World.isBlocked(nextX, this.y, this.radius)) this.x = nextX;
-    const nextY = this.y + input.y * speed * dt;
-    if (!VM.World.isBlocked(this.x, nextY, this.radius)) this.y = nextY;
-
-    const moved = Math.hypot(this.x - beforeX, this.y - beforeY);
-    this.moving = moved > 0.01;
     if (input.x || input.y) {
-      if (Math.abs(input.x) > Math.abs(input.y)) this.facing = input.x < 0 ? 'left' : 'right';
+      // The small bias stops the facing from flickering on diagonals.
+      const sideways = this.facing === 'left' || this.facing === 'right';
+      if (Math.abs(input.x) > Math.abs(input.y) * (sideways ? 0.8 : 1.2)) this.facing = input.x < 0 ? 'left' : 'right';
       else this.facing = input.y < 0 ? 'up' : 'down';
     }
-    this.walk = this.moving ? this.walk + moved * 0.075 : 0;
+
+    // Legs follow the distance actually covered, so feet do not slide.
+    const moved = Math.hypot(this.x - beforeX, this.y - beforeY);
+    const pace = dt > 0 ? moved / dt : 0;
+    this.walk += moved * 0.075;
+    this.stride += (Math.min(1, pace / this.speed) - this.stride) * (1 - Math.exp(-14 * dt));
+    this.running = pace > this.speed * 1.25;
+
+    for (const puff of this.puffs) puff.age += dt;
+    this.puffs = this.puffs.filter((puff) => puff.age < 0.45);
+    this.puffTimer -= dt;
+    if (this.running && this.puffTimer <= 0) {
+      this.puffs.push({ x: this.x - this.vx * 0.04, y: this.y - this.vy * 0.04, age: 0 });
+      this.puffTimer = 0.09;
+    }
   }
 
   draw(c, time) {
     const { ellipse, rect, stroke } = VM.Renderer;
-    const step = this.moving ? Math.sin(this.walk) : 0;
-    const bob = this.moving ? Math.abs(Math.cos(this.walk)) * 2 : Math.sin(time * 2.2) * 0.8;
+    const step = Math.sin(this.walk) * this.stride;
+    // Bouncing while walking blends into slow breathing when standing still.
+    const bob = Math.abs(Math.cos(this.walk)) * 2.5 * this.stride + Math.sin(time * 2.2) * 0.8 * (1 - this.stride);
+    const blinking = time % 3.6 < 0.13;
     const side = this.facing === 'left' || this.facing === 'right';
     const back = this.facing === 'up';
+
+    for (const puff of this.puffs) {
+      const k = puff.age / 0.45;
+      ellipse(c, puff.x, puff.y - 3 - k * 8, 3 + k * 7, 3 + k * 5, `rgba(226, 205, 160, ${0.7 * (1 - k)})`);
+    }
 
     ellipse(c, this.x, this.y, 15, 6, 'rgba(30, 50, 20, 0.3)');
 
@@ -54,6 +91,7 @@ VM.Player = class {
     }
 
     c.translate(0, -bob);
+    if (side && this.running) c.rotate(0.12); // lean into a run
 
     // Satchel sits behind the body when seen from the front.
     if (!back) rect(c, side ? -15 : 8, -27, 13, 14, '#a5673c', 4);
@@ -88,7 +126,7 @@ VM.Player = class {
       ellipse(c, side ? -6 : -10, -47, 4, 7, '#6b4224');
       if (!side) ellipse(c, 10, -47, 4, 7, '#6b4224');
       const eyes = side ? [6] : [-4, 4];
-      for (const ex of eyes) ellipse(c, ex, -47, 1.8, 2.4, '#33241c');
+      for (const ex of eyes) ellipse(c, ex, -47, 1.8, blinking ? 0.5 : 2.4, '#33241c');
       stroke(c, side ? [[5, -41], [9, -41.5]] : [[-3, -41.5], [0, -40.5], [3, -41.5]], 1.5, '#a0583f');
     }
 
