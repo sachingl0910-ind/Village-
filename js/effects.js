@@ -12,6 +12,7 @@ VM.createEffects = (player, audio) => {
   let bumps = player.bumps;
   let stepCount = 0;
   let lastSecond = 0;
+  let painted = false; // the confetti canvas has something on it
 
   const canvas = document.getElementById('fx');
   const screen = canvas.getContext('2d');
@@ -152,6 +153,8 @@ VM.createEffects = (player, audio) => {
 
   // Confetti has its own canvas, above the end screen.
   function drawScreen() {
+    if (!confetti.length && !painted) return; // nothing to draw or wipe
+    painted = confetti.length > 0;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.round(window.innerWidth * dpr);
     const h = Math.round(window.innerHeight * dpr);

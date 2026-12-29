@@ -12,7 +12,6 @@
   const input = VM.createInput(canvas);
   const player = new VM.Player(World.spawn.x, World.spawn.y);
   const map = VM.createMap(player);
-  const idle = { x: 0, y: 0, run: false };
   const timer = VM.createTimer(World.seconds);
   const audio = VM.createAudio();
   const effects = VM.createEffects(player, audio);
@@ -29,7 +28,9 @@
   function resize() {
     view.width = window.innerWidth;
     view.height = window.innerHeight;
-    view.dpr = Math.min(window.devicePixelRatio || 1, 2); // cap for performance
+    // Sharp on dense screens, but never more than about four million pixels to fill.
+    const most = Math.sqrt(4e6 / Math.max(1, view.width * view.height));
+    view.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2, most));
     canvas.width = Math.round(view.width * view.dpr);
     canvas.height = Math.round(view.height * view.dpr);
 
@@ -58,7 +59,11 @@
     const bottom = top + view.height / view.zoom;
 
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-    ctx.drawImage(ground, 0, 0);
+    const gx = Math.max(0, Math.floor(left));
+    const gy = Math.max(0, Math.floor(top));
+    const gw = Math.min(World.width - gx, Math.ceil(right - left) + 2);
+    const gh = Math.min(World.height - gy, Math.ceil(bottom - top) + 2);
+    ctx.drawImage(ground, gx, gy, gw, gh, gx, gy, gw, gh);
     Renderer.drawRipples(ctx, time);
     Renderer.drawHazards(ctx, time);
     movers.drawGround(ctx);
@@ -95,6 +100,7 @@
 
   let last = performance.now();
   let place = '';
+  let mapDrawn = 0;
 
   function frame(now) {
     // Cap the step so a background tab cannot teleport the player through walls.
@@ -106,16 +112,21 @@
     // Everything in the village stands still behind the map, a menu or the end screen.
     const halted = map.isOpen() || screens.isOpen();
     if (!halted) timer.tick(clamp(elapsed, 0, 0.25));
-    if (!mail.isOver() && !screens.isOpen()) player.update(dt, map.isOpen() ? idle : input.read());
+    if (halted) player.vx = player.vy = 0;
+    else if (!mail.isOver()) player.update(dt, input.read());
     updateCamera(dt);
     render(now / 1000);
     if (!halted && !mail.isOver()) movers.update(dt, player);
     if (!screens.isOpen()) mail.update();
     screens.update();
-    if (!screens.isOpen()) mail.checkDanger(movers.hit(player.x, player.y), dt);
+    if (!halted) mail.checkDanger(movers.hit(player.x, player.y), dt);
     if (!halted) effects.update(dt, timer);
     tutorial.update();
-    map.draw(mail.mapRoutes(), mail.showOnMap);
+    // The minimap changes slowly, so ten redraws a second are plenty.
+    if (map.isOpen() || now - mapDrawn > 100) {
+      map.draw(mail.mapRoutes(), mail.showOnMap);
+      mapDrawn = now;
+    }
     effects.drawScreen();
 
     const name = World.placeName(player.x, player.y);

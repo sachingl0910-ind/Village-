@@ -14,7 +14,8 @@ VM.createInput = (canvas) => {
 
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
-    if (MOVES[e.code]) e.preventDefault();
+    const inDialog = e.target && e.target.closest && e.target.closest('[role$="dialog"], #letters');
+    if (MOVES[e.code] && !inDialog) e.preventDefault();
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -23,6 +24,7 @@ VM.createInput = (canvas) => {
   // Without this, a key held while switching tabs stays "pressed".
   window.addEventListener('blur', () => { keys.clear(); release(); });
 
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
     if (stick.active || e.button !== 0) return;
     Object.assign(stick, { active: true, id: e.pointerId, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY });

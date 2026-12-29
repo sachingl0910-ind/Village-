@@ -8,7 +8,7 @@ VM.createGuide = (player, mail) => {
   const door = (p) => [p.x + p.w / 2, p.y + p.h + 20];
 
   // The point a little further along the route than the spot closest to the messenger.
-  function aim(points) {
+  function aim(points, look) {
     let best = null;
     for (let i = 1; i < points.length; i++) {
       const [ax, ay] = points[i - 1];
@@ -19,7 +19,7 @@ VM.createGuide = (player, mail) => {
       if (!best || d < best.d) best = { d, i, x: ax + dx * t, y: ay + dy * t };
     }
     let { i, x, y } = best;
-    let left = LOOK_AHEAD;
+    let left = look;
     for (; i < points.length; i++) {
       const length = Math.hypot(points[i][0] - x, points[i][1] - y);
       if (length >= left) return [x + ((points[i][0] - x) * left) / length, y + ((points[i][1] - y) * left) / length];
@@ -34,7 +34,18 @@ VM.createGuide = (player, mail) => {
     const { letter, route } = mail.next();
     if (!letter) return null;
     const goal = door(letter.place);
-    const to = route && Math.hypot(goal[0] - player.x, goal[1] - player.y) > LOOK_AHEAD ? aim(route.points) : goal;
+    let to = goal;
+    if (route) {
+      const here = [player.x, player.y];
+      const visible = (p) => !VM.Routes || VM.Routes.clear(here, p);
+      if (Math.hypot(goal[0] - player.x, goal[1] - player.y) > LOOK_AHEAD || !visible(goal)) {
+        // Shorten the look-ahead until nothing is in the way.
+        for (const look of [LOOK_AHEAD, 44, 24, 10]) {
+          to = aim(route.points, look);
+          if (visible(to)) break;
+        }
+      }
+    }
     return { letter, goal, angle: Math.atan2(to[1] - player.y, to[0] - player.x) };
   }
 

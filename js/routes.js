@@ -97,15 +97,70 @@ VM.Routes = (() => {
 
   // ---------- Route search ----------
 
-  // Splits the graph at the nearest street point to p, and links p to it.
-  function attach(list, p) {
-    let best = null;
-    list.forEach(([a, b], i) => {
-      const q = project(p, a, b);
-      if (!best || dist(p, q) < best.d) best = { i, q, d: dist(p, q) };
-    });
-    const [a, b] = list[best.i];
-    list.splice(best.i, 1, [a, best.q], [best.q, b], [best.q, p]);
+  // Can the messenger walk straight from a to b?
+  function clear(a, b) {
+    const steps = Math.max(1, Math.ceil(dist(a, b) / 6));
+    for (let i = 1; i <= steps; i++) {
+      if (W.isBlocked(a[0] + ((b[0] - a[0]) * i) / steps, a[1] + ((b[1] - a[1]) * i) / steps, 12)) return false;
+    }
+    return true;
+  }
+
+  // Splits street number i at q and returns the point.
+  function split(list, i, q) {
+    const [a, b] = list[i];
+    list.splice(i, 1, [a, q], [q, b]);
+    return q;
+  }
+
+  const nearest = (list, p) => list
+    .map(([a, b], i) => ({ i, q: project(p, a, b) }))
+    .map((s) => ({ ...s, d: dist(p, s.q) }))
+    .sort((a, b) => a.d - b.d);
+
+  // Joins p to the streets: straight across if the way is open, otherwise round the obstacles.
+  function connect(list, p) {
+    const spots = nearest(list, p);
+    const direct = spots.slice(0, 8).find((s) => clear(p, s.q));
+    if (direct) {
+      list.push([split(list, direct.i, direct.q), p]);
+      return;
+    }
+    // Flood outwards on a fine grid until a street is in plain reach.
+    const STEP = 12;
+    const seen = new Set(['0,0']);
+    const queue = [{ x: 0, y: 0, point: p, previous: null }];
+    for (let n = 0; n < queue.length && n < 6000; n++) {
+      const node = queue[n];
+      if (n % 4 === 0) {
+        const spot = nearest(list, node.point)[0];
+        if (spot.d < 40 && clear(node.point, spot.q)) {
+          const trail = [];
+          for (let t = node; t; t = t.previous) trail.unshift(t.point);
+          // Drop the corners that are not needed.
+          const path = [trail[0]];
+          for (let i = 0; i < trail.length - 1;) {
+            let j = trail.length - 1;
+            while (j > i + 1 && !clear(trail[i], trail[j])) j--;
+            path.push(trail[j]);
+            i = j;
+          }
+          path.push(split(list, spot.i, spot.q));
+          for (let i = 1; i < path.length; i++) list.push([path[i - 1], path[i]]);
+          return;
+        }
+      }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const x = node.x + dx;
+        const y = node.y + dy;
+        const point = [p[0] + x * STEP, p[1] + y * STEP];
+        if (!seen.has(x + ',' + y) && !W.isBlocked(point[0], point[1], 13)) {
+          seen.add(x + ',' + y);
+          queue.push({ x, y, point, previous: node });
+        }
+      }
+    }
+    list.push([split(list, spots[0].i, spots[0].q), p]); // wedged: fall back to the nearest street
   }
 
   const key = (p) => Math.round(p[0]) + ',' + Math.round(p[1]);
@@ -149,8 +204,8 @@ VM.Routes = (() => {
 
   function plan(from, to) {
     const list = edges.slice();
-    attach(list, from);
-    attach(list, to);
+    connect(list, from);
+    connect(list, to);
     const routes = [];
     const used = new Map(); // how often each street is already on a suggested route
     const streetKey = (a, b) => [key(a), key(b)].sort().join('|');
@@ -201,5 +256,5 @@ VM.Routes = (() => {
     return routes;
   }
 
-  return { plan, risk, riskLevel, delay, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
+  return { plan, clear, risk, riskLevel, delay, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
 })();

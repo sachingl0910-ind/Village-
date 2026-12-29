@@ -163,14 +163,14 @@ VM.World = (() => {
       [16, 'Old Tam', ['#6b8e23', '#e8e8e8', '#8a5a32'], 'A stray lamb was seen by the mill.', 'That rascal. Thank you!', 3],
     ],
     hazards: [
-      hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! Safety bonus reduced.'),
+      hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! They bite, so keep clear.'),
       hazard('cart', 'broken cart', 1200, 640, 52, 'You squeeze past a broken cart. Safety bonus reduced.'),
       hazard('mud', 'mud', 900, 420, 47, 'Deep mud! Safety bonus reduced.', 2),
-      hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! Safety bonus reduced.', 2),
+      hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! It bites, so keep clear.', 2),
       hazard('mud', 'mud', 765, 1150, 28, 'Deep mud! Safety bonus reduced.', 3),
       hazard('cart', 'broken cart', 1980, 660, 47, 'You squeeze past a broken cart. Safety bonus reduced.', 3),
-      hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.', 2),
-      hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.', 3),
+      hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! They bite, so keep clear.', 2),
+      hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! It bites, so keep clear.', 3),
     ],
     movers: [
       patrol('cart', 'hay cart', [1300, 900], [1850, 900], 90, 1),
@@ -383,11 +383,27 @@ VM.World = (() => {
   }
   const shutGates = () => gates.filter((g) => g.closed).map(gateBox);
 
+  // Solid shapes sorted into square cells, so a check only tests its neighbourhood.
+  const CELL = 128;
+  const REACH = 32; // larger than any radius that is checked
+  const cells = new Map();
+  for (const s of solids) {
+    const [l, t, r, b] = s.type === 'box' ? [s.left, s.top, s.right, s.bottom] : [s.x - s.rx, s.y - s.ry, s.x + s.rx, s.y + s.ry];
+    for (let cx = Math.floor((l - REACH) / CELL); cx <= Math.floor((r + REACH) / CELL); cx++) {
+      for (let cy = Math.floor((t - REACH) / CELL); cy <= Math.floor((b + REACH) / CELL); cy++) {
+        const id = cx + ',' + cy;
+        if (!cells.has(id)) cells.set(id, []);
+        cells.get(id).push(s);
+      }
+    }
+  }
+  const nearby = (x, y) => cells.get(Math.floor(x / CELL) + ',' + Math.floor(y / CELL)) || [];
+
   const outside = (x, y, r) => x < bounds.left + r || y < bounds.top + r || x > bounds.right - r || y > bounds.bottom - r;
 
   // Would a circle of radius r at (x, y) overlap something solid?
   function isBlocked(x, y, r) {
-    return outside(x, y, r) || solids.some((s) => pushOut(s, x, y, r)) || shutGates().some((s) => pushOut(s, x, y, r));
+    return outside(x, y, r) || nearby(x, y).some((s) => pushOut(s, x, y, r)) || shutGates().some((s) => pushOut(s, x, y, r));
   }
 
   // The nearest free spot to where the messenger wants to be, or null if wedged.
@@ -396,7 +412,7 @@ VM.World = (() => {
       x = Math.max(bounds.left + r, Math.min(bounds.right - r, x));
       y = Math.max(bounds.top + r, Math.min(bounds.bottom - r, y));
       let moved = false;
-      for (const s of [...solids, ...shutGates()]) {
+      for (const s of [...nearby(x, y), ...shutGates()]) {
         const out = pushOut(s, x, y, r);
         if (out) { ({ x, y } = out); moved = true; }
       }

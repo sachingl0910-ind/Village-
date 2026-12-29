@@ -33,6 +33,7 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
   let lastLoss = ''; // what took the latest life
   let crashesSeen = player.crashes;
   let safeFor = 0; // recovery time left
+  let grace = 0; // cover while a new round's hazards arrive
   let hits = 0;
   let over = false; // the round has ended, won or lost
 
@@ -137,7 +138,7 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
       pick.type = 'button';
       pick.style.borderLeftColor = COLORS[i];
       const moving = [...new Set(Routes.moversOn(route.points).map((m) => m.name))];
-      const risks = (route.hazards.length ? route.hazards.map((h) => h.name).join(', ') : 'no hazards')
+      const risks = (route.hazards.length ? route.hazards.map((h) => h.name + (h.type === 'dog' || h.type === 'geese' ? ' (bites: −1 ♥)' : '')).join(', ') : 'no hazards')
         + (moving.length ? ' · moving: ' + moving.join(', ') : '')
         + Routes.gatesOn(route.points).map((g) => {
           const s = ' ' + Math.ceil(g.left) + 's';
@@ -285,6 +286,7 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
     cardTimer = setTimeout(() => { card.hidden = true; }, all ? 12000 : 6000);
     if (!all && round() > before) {
       W.setStage(round());
+      grace = 3;
       emit('round');
       $('confirm-progress').textContent = 'Round ' + round() + ' unlocked: farther houses, more gates and hazards. Press P.';
     }
@@ -446,8 +448,9 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
   // Called with the moving obstacle touching the messenger, if any.
   function checkDanger(mover, dt) {
     safeFor = Math.max(0, safeFor - dt);
+    grace = Math.max(0, grace - dt);
     player.safe = safeFor;
-    if (mover && !safeFor && !over && collected && !map.isOpen()) loseLife('hit by the ' + mover.name);
+    if (mover && !safeFor && !grace && !over && collected && !map.isOpen()) loseLife('hit by the ' + mover.name);
   }
 
   // Tracks the trip, applies hazards, delivers on arrival and updates the action button.
@@ -467,7 +470,7 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
         trip.hit.add(hazard);
         if (hazard.type === 'mud') emit('splash');
         // Animals bite; mud and broken carts only slow you down.
-        if ((hazard.type === 'dog' || hazard.type === 'geese') && !safeFor) loseLife('attacked by the ' + hazard.name);
+        if ((hazard.type === 'dog' || hazard.type === 'geese') && !safeFor && !grace) loseLife('attacked by the ' + hazard.name);
         else {
           say(hazard.warning);
           refresh();
