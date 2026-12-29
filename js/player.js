@@ -10,6 +10,7 @@ VM.Player = class {
     this.drag = 1; // below 1 while wading through a hazard
     this.bumps = 0; // collisions with solid things
     this.contact = 0; // time before touching something counts as a new bump
+    this.safe = 0; // recovery time after being hit; the messenger blinks
     this.facing = 'down';
     this.walk = 0; // position in the step cycle
     this.stride = 0; // 0 = standing, 1 = full step
@@ -88,6 +89,7 @@ VM.Player = class {
     ellipse(c, this.x, this.y, 15, 6, 'rgba(30, 50, 20, 0.3)');
 
     c.save();
+    if (this.safe > 0 && Math.sin(this.safe * 25) > 0) c.globalAlpha *= 0.35;
     c.translate(this.x, this.y);
     if (this.facing === 'left') c.scale(-1, 1);
 

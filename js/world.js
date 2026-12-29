@@ -14,6 +14,10 @@ VM.World = (() => {
   const hazard = (type, name, x, y, r, warning, stage = 1) => ({ type, name, x, y, r, warning, stage });
   const spots = (list) => list.map(([x, y]) => ({ x, y }));
 
+  // Moving obstacles. Patrols travel from one point to the other and back; r is the danger radius.
+  const patrol = (type, name, from, to, speed, pause, stage = 1) => ({ type, name, from, to, speed, pause, stage, r: { cart: 22, sheep: 20, barrel: 15 }[type] });
+  const spout = (at, offset, stage) => ({ type: 'spout', name: 'burst pipe', from: at, to: at, quiet: 2.5, warn: 1.2, spray: 1.8, offset, stage, r: 26 });
+
   // ---------- Level 1: a small village for learning the job ----------
   const tutorialVillage = () => ({
     seconds: 90,
@@ -51,6 +55,7 @@ VM.World = (() => {
       [4, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.'],
     ],
     hazards: [hazard('mud', 'mud', 750, 545, 47, 'Deep mud! It slows you down and costs safety points.')],
+    movers: [patrol('sheep', 'sheep crossing', [875, 645], [875, 755], 40, 2)],
     labels: [['North Lane', 600, 420], ['Market Road', 320, 700], ['West Lane', 420, 560, true], ['Post Walk', 750, 870, true], ['East Lane', 1110, 560, true]],
   });
 
@@ -134,6 +139,16 @@ VM.World = (() => {
       hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.', 2),
       hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.', 3),
     ],
+    movers: [
+      patrol('cart', 'hay cart', [1300, 900], [1900, 900], 90, 1),
+      patrol('sheep', 'sheep crossing', [1143, 520], [1257, 520], 40, 2),
+      patrol('barrel', 'rolling barrel', [1270, 420], [1900, 420], 120, 0.8, 2),
+      patrol('sheep', 'sheep crossing', [1330, 1310], [1330, 1410], 40, 2, 2),
+      patrol('cart', 'hay cart', [480, 1360], [1100, 1360], 100, 1, 3),
+      patrol('barrel', 'rolling barrel', [420, 500], [420, 1000], 130, 0.8, 3),
+      spout([1980, 1150], 0, 3),
+      spout([765, 700], 2.5, 3),
+    ],
     labels: [
       ['North Road', 1010, 420], ['Market Road', 600, 900], ['South Road', 1420, 1360],
       ['West Lane', 420, 535, true], ['Chapel Lane', 1200, 570, true], ['East Lane', 1980, 1060, true],
@@ -145,7 +160,11 @@ VM.World = (() => {
   const { width, height, square, pond, field, bounds, roads, houses, fountain, well, lamps, benches, mailboxes, mailPoint } = layout;
   // Only the hazards for the current delivery round are out on the roads.
   const hazards = [];
-  const setStage = (stage) => hazards.splice(0, hazards.length, ...layout.hazards.filter((h) => h.stage <= stage));
+  const movers = [];
+  const setStage = (stage) => {
+    hazards.splice(0, hazards.length, ...layout.hazards.filter((h) => h.stage <= stage));
+    movers.splice(0, movers.length, ...layout.movers.filter((m) => m.stage <= stage));
+  };
   setStage(1);
   const destinations = houses.filter((h) => h.id).sort((a, b) => a.id - b.id);
 
@@ -340,7 +359,7 @@ VM.World = (() => {
   }
 
   return {
-    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, setStage, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, movers, setStage, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: layout.spawn, level: levelId, seconds: layout.seconds, labels: layout.labels,
     makeRandom, isBlocked, resolve, placeName,

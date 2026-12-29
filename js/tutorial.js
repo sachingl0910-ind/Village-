@@ -18,7 +18,7 @@ VM.createTutorial = (player, mail) => {
     { title: 'Walk', text: move + ' to take a few steps.' },
     { title: 'Collect the mail', text: 'Go to the red MAIL box by the Post Office, under the envelope, and ' + act + '.' },
     { title: 'Plan a route', text: plan + ', pick a name, then a route. The red triangle is mud: it slows you and costs points. The clock waits while the map is open.' },
-    { title: 'Deliver', text: 'The clock is now running. Follow the yellow arrow to the villager. ' + run + '.' },
+    { title: 'Deliver', text: 'The clock is now running. Follow the yellow arrow to the villager. ' + run + '. Sheep cross the road here: watch them and pass when they are aside. A hit costs a heart and 5 seconds.' },
     { title: 'Watch the clock', text: plan + ' for the next letter. Deliver all 3 before the clock reaches 0:00. It turns yellow, then red, as time runs out.' },
     { title: 'Beat the clock', text: 'Plan the last letter. For a speed bonus, ' + run.toLowerCase() + ' and do not bump into anything. The panel counts down the bonus time.' },
   ];

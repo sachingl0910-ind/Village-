@@ -9,6 +9,9 @@ VM.createMail = (player, map, timer) => {
   const SHORT_MAX = 60; // extra for a short trip
   const SAFE_MAX = 60; // extra for a safe trip
   const HAZARD_COST = 30;
+  const HEARTS = 5; // health for the whole level
+  const HIT_SECONDS = 5; // time lost when something dangerous hits
+  const RECOVER = 2; // seconds of safety after a hit
   const CHOICE_MAX = 40; // extra for picking an efficient route
   const QUICK = 80; // fast delivery with no collisions
   const STEADY = 40; // slightly slower, still with no collisions
@@ -24,6 +27,9 @@ VM.createMail = (player, map, timer) => {
   const open = (l) => !l.delivered && l.stage <= round();
   let collected = false;
   let score = 0;
+  let health = HEARTS;
+  let safeFor = 0; // recovery time left
+  let hits = 0;
   let over = false; // the round has ended, won or lost
 
   let target = null; // letter being delivered
@@ -56,7 +62,7 @@ VM.createMail = (player, map, timer) => {
   // `choice` remembers the first route picked for each recipient, so re-planning
   // next to the door cannot earn a better mark.
   const startTrip = () => {
-    trip = { from: [player.x, player.y], walked: 0, hit: new Set(), choice: {}, left: timer.remaining(), bumps: player.bumps };
+    trip = { from: [player.x, player.y], walked: 0, hit: new Set(), damage: 0, choice: {}, left: timer.remaining(), bumps: player.bumps };
   };
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
   const rating = (points) => Math.max(1, Math.round((points / MOST) * 5));
@@ -81,11 +87,12 @@ VM.createMail = (player, map, timer) => {
     $('remaining-count').textContent = waiting.length + ' of ' + letters.length
       + (rounds > 1 && waiting.length ? ' · Round ' + round() + ' of ' + rounds : '');
     $('score').textContent = score;
+    $('health').textContent = '♥'.repeat(health) + '♡'.repeat(HEARTS - health);
     showPerformance();
     $('route-status').textContent = !collected ? 'Collect the mail at the Post Office.'
       : !waiting.length ? 'Round complete!'
       : over ? 'Out of time.'
-      : chosen ? 'To ' + target.to + ' · ' + chosen.label + ' · hazards hit: ' + trip.hit.size
+      : chosen ? 'To ' + target.to + ' · ' + chosen.label + ' · hazards hit: ' + (trip.hit.size + trip.damage)
       : 'Press P to plan your next route.';
 
     const list = $('letter-list');
@@ -125,7 +132,9 @@ VM.createMail = (player, map, timer) => {
       const pick = element('button', '', 'choice route');
       pick.type = 'button';
       pick.style.borderLeftColor = COLORS[i];
-      const risks = route.hazards.length ? route.hazards.map((h) => h.name).join(', ') : 'no hazards';
+      const moving = [...new Set(Routes.moversOn(route.points).map((m) => m.name))];
+      const risks = (route.hazards.length ? route.hazards.map((h) => h.name).join(', ') : 'no hazards')
+        + (moving.length ? ' · moving: ' + moving.join(', ') : '');
       pick.append(element('strong', route.label + ' · ' + paces(route.length) + ' paces'), element('span', risks));
       for (const type of ['mouseenter', 'focus']) pick.addEventListener(type, () => { preview = i; });
       for (const type of ['mouseleave', 'blur']) pick.addEventListener(type, () => { preview = -1; });
@@ -201,7 +210,7 @@ VM.createMail = (player, map, timer) => {
     const extra = Math.max(0, trip.walked / best - 1.03);
     return {
       short: Math.round(SHORT_MAX * Math.max(0, 1 - 2 * extra)),
-      safe: Math.max(0, SAFE_MAX - HAZARD_COST * trip.hit.size),
+      safe: Math.max(0, SAFE_MAX - HAZARD_COST * (trip.hit.size + trip.damage)),
     };
   }
 
@@ -209,7 +218,7 @@ VM.createMail = (player, map, timer) => {
     const before = round();
     const bonus = score_(trip, letter.place);
     const par = trip.par[letter.place.id];
-    const clean = !bumped() && !trip.hit.size;
+    const clean = !bumped() && !trip.hit.size && !trip.damage;
     const speed = !clean ? 0 : taken() <= par.quick ? QUICK : taken() <= par.steady ? STEADY : 0;
     const choice = trip.choice[letter.place.id];
     const points = BASE + bonus.short + bonus.safe + choice + speed;
@@ -257,8 +266,8 @@ VM.createMail = (player, map, timer) => {
     if (chosen && !over) {
       const par = trip.par[target.place.id];
       const time = taken();
-      live = bumped() || trip.hit.size
-        ? 'Collisions: ' + (bumped() + trip.hit.size) + ' · speed bonus lost'
+      live = bumped() || trip.hit.size || trip.damage
+        ? 'Collisions: ' + (bumped() + trip.hit.size + trip.damage) + ' · speed bonus lost'
         : time <= par.quick ? 'Quick bonus +' + QUICK + ': ' + Math.ceil(par.quick - time) + 's'
         : time <= par.steady ? 'Clean bonus +' + STEADY + ': ' + Math.ceil(par.steady - time) + 's'
         : 'Speed bonus time is up';
@@ -282,6 +291,8 @@ VM.createMail = (player, map, timer) => {
       ['Distance walked', paces(sum((r) => r.walked)) + ' paces'],
       ['Collisions', sum((r) => r.bumps)],
       ['Hazards hit', sum((r) => r.hazards)],
+      ['Dangerous hits', hits],
+      ['Health left', health + ' of ' + HEARTS],
       ['Clean deliveries', sum((r) => (r.clean ? 1 : 0))],
       ['Quick bonuses', sum((r) => (r.quick ? 1 : 0))],
       ['Best delivery', best ? best.name + ' +' + best.points : 'none'],
@@ -294,14 +305,16 @@ VM.createMail = (player, map, timer) => {
 
   // The level is complete only when every letter is delivered. Running out of time fails it.
   function finish(won) {
+    if (over) return;
     over = true;
+    player.safe = 0;
     timer.stop();
     target = chosen = null;
     options = [];
     map.toggle(false);
     card.hidden = toast.hidden = button.hidden = true;
     const done = letters.filter((l) => l.delivered).length;
-    $('end-title').textContent = won ? '★ Level ' + W.level + ' complete!' : "⏰ Time's up! Level not complete";
+    $('end-title').textContent = won ? '★ Level ' + W.level + ' complete!' : health ? "⏰ Time's up! Level not complete" : '♡ Out of health! Level not complete';
     $('end-summary').textContent = done + ' of ' + letters.length + ' messages delivered'
       + (won ? ' with ' + Math.ceil(timer.remaining()) + ' seconds to spare.'
         : '. Still waiting: ' + letters.filter((l) => !l.delivered).map((l) => l.to).join(', ') + '.');
@@ -334,6 +347,28 @@ VM.createMail = (player, map, timer) => {
     if (noteShownAt === villager || letter.delivered) return;
     noteShownAt = villager;
     say(villager.name + (collected ? ': “Plan a route to me first (press P).”' : ': “Any post? Collect the mail first.”'));
+  }
+
+  // A moving obstacle costs a heart and some time, then there is a moment to get clear.
+  function takeHit(mover) {
+    health--;
+    hits++;
+    trip.damage++;
+    safeFor = RECOVER;
+    say('Hit by the ' + mover.name + '! −1 heart, −' + HIT_SECONDS + ' seconds.');
+    const flash = $('hurt');
+    flash.hidden = false;
+    setTimeout(() => { flash.hidden = true; }, 500);
+    if (health) timer.tick(HIT_SECONDS); // may end the level if time runs out
+    else finish(false);
+    refresh();
+  }
+
+  // Called with the moving obstacle touching the messenger, if any.
+  function checkDanger(mover, dt) {
+    safeFor = Math.max(0, safeFor - dt);
+    player.safe = safeFor;
+    if (mover && !safeFor && !over && collected && !map.isOpen()) takeHit(mover);
   }
 
   // Tracks the trip, applies hazards, delivers on arrival and updates the action button.
@@ -402,5 +437,5 @@ VM.createMail = (player, map, timer) => {
 
   refresh();
   const progress = () => ({ collected, over, done: results.length });
-  return { update, draw, progress, isOver: () => over, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
+  return { update, checkDanger, draw, progress, isOver: () => over, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
 };

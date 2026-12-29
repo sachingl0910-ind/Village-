@@ -21,6 +21,7 @@
       <span>✉ Letters in bag: <b id="bag-count">0</b></span>
       <span>Deliveries remaining: <b id="remaining-count">0</b></span>
       <span>Score: <b id="score">0</b></span>
+      <span>Health: <b id="health"></b></span>
       <span id="route-status"></span>
       <span id="trip-status"></span>
       <span id="performance"></span>
@@ -35,6 +36,8 @@
     <span id="timer-note">Time left</span>
     <strong id="timer-clock" role="timer">2:00</strong>
   </div>
+
+  <div id="hurt" hidden></div>
 
   <div id="end-screen" role="alertdialog" aria-labelledby="end-title" hidden>
     <div class="end-card">
@@ -89,6 +92,7 @@
   <script src="js/mail.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/tutorial.js"></script>
+  <script src="js/movers.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

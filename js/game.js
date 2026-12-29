@@ -17,6 +17,7 @@
   const mail = VM.createMail(player, map, timer);
   map.onOpen(mail.onMapOpen);
   const guide = VM.createGuide(player, mail);
+  const movers = VM.createMovers();
   const tutorial = VM.createTutorial(player, mail);
 
   const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
@@ -57,16 +58,15 @@
     ctx.drawImage(ground, 0, 0);
     Renderer.drawRipples(ctx, time);
     Renderer.drawHazards(ctx, time);
+    movers.drawGround(ctx);
     const route = mail.chosenRoute();
     if (route) Renderer.drawRoute(ctx, route.points, time);
 
-    // Scenery is already sorted by depth; slot the player in at the right place.
-    let playerDrawn = false;
+    // Scenery is already sorted by depth; slot the player and moving things in between.
+    const actors = [...movers.actors(), { depth: player.y, draw: (c) => player.draw(c, time) }].sort((a, b) => a.depth - b.depth);
+    let drawn = 0;
     for (const item of scenery) {
-      if (!playerDrawn && item.depth > player.y) {
-        player.draw(ctx, time);
-        playerDrawn = true;
-      }
+      while (drawn < actors.length && item.depth > actors[drawn].depth) actors[drawn++].draw(ctx);
       if (item.right < left || item.left > right || item.bottom < top || item.top > bottom) continue;
 
       const h = item.hides;
@@ -76,7 +76,7 @@
       item.draw(ctx, time);
       ctx.globalAlpha = 1;
     }
-    if (!playerDrawn) player.draw(ctx, time);
+    while (drawn < actors.length) actors[drawn++].draw(ctx);
 
     const nextStop = mail.next().letter;
     Renderer.drawMarkers(ctx, time, mail.isPending, nextStop && nextStop.place.id); // on top, so trees never hide them
@@ -103,7 +103,9 @@
     if (!mail.isOver()) player.update(dt, map.isOpen() ? idle : input.read());
     updateCamera(dt);
     render(now / 1000);
+    if (!map.isOpen() && !mail.isOver()) movers.update(dt);
     mail.update();
+    mail.checkDanger(movers.hit(player.x, player.y, 10), dt);
     tutorial.update();
     map.draw(mail.mapRoutes(), mail.showOnMap);
 

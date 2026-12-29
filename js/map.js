@@ -61,6 +61,13 @@ VM.createMap = (player) => {
 
     // Later routes are drawn thinner, so shared stretches still show every colour.
     routes.forEach((r, i) => stroke(c, r.points, (detailed ? 9 - i * 3 : 3) * unit, r.color));
+    for (const m of W.movers) {
+      c.save();
+      c.setLineDash([4 * unit, 3 * unit]);
+      if (m.type === 'spout') ellipse(c, m.from[0], m.from[1], 5 * unit, 5 * unit, '#2f7fd0');
+      else stroke(c, [m.from, m.to], (detailed ? 4 : 2) * unit, '#c92a1e');
+      c.restore();
+    }
     for (const h of W.hazards) {
       const s = (detailed ? 9 : 4) * unit;
       VM.Renderer.polygon(c, [[h.x, h.y - s], [h.x - s, h.y + s * 0.8], [h.x + s, h.y + s * 0.8]], '#d6231b');

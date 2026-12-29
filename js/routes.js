@@ -66,6 +66,16 @@ VM.Routes = (() => {
 
   const hazardsOn = (points) => W.hazards.filter((h) => touches(h, points));
 
+  // Moving obstacles whose track crosses or runs along these streets.
+  const moversOn = (points) => W.movers.filter((m) => points.some((p, i) => {
+    if (!i) return false;
+    for (let k = 0; k <= 8; k++) {
+      const at = [m.from[0] + ((m.to[0] - m.from[0]) * k) / 8, m.from[1] + ((m.to[1] - m.from[1]) * k) / 8];
+      if (dist(at, project(at, points[i - 1], p)) < m.r) return true;
+    }
+    return false;
+  }));
+
   // True away from every road, lane and the square.
   function offRoad(x, y) {
     if (Math.hypot(x - W.square.x, y - W.square.y) < W.square.r) return false;
@@ -168,5 +178,5 @@ VM.Routes = (() => {
     return routes;
   }
 
-  return { plan, hazardsOn, offRoad, lengthOf };
+  return { plan, moversOn, hazardsOn, offRoad, lengthOf };
 })();
