@@ -88,6 +88,19 @@ VM.World = (() => {
     return { id, name, shirt, hair, hat, message, thanks, place, x: place.x + place.w / 2 + 46, y: place.y + place.h + 12 };
   });
 
+  // Trouble on the roads: each covers the width of its street, slows you and costs points.
+  const hazard = (type, name, x, y, r, warning) => ({ type, name, x, y, r, warning });
+  const hazards = [
+    hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! Safety bonus reduced.'),
+    hazard('cart', 'broken cart', 1200, 640, 52, 'You squeeze past a broken cart. Safety bonus reduced.'),
+    hazard('mud', 'mud', 900, 420, 47, 'Deep mud! Safety bonus reduced.'),
+    hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! Safety bonus reduced.'),
+    hazard('mud', 'mud', 765, 1150, 28, 'Deep mud! Safety bonus reduced.'),
+    hazard('cart', 'broken cart', 1980, 660, 47, 'You squeeze past a broken cart. Safety bonus reduced.'),
+    hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.'),
+    hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.'),
+  ];
+
   // Fence around the farm field, with a gate gap on the top edge.
   const fences = [
     { x: field.x, y: field.y, len: 125, vertical: false },
@@ -228,7 +241,7 @@ VM.World = (() => {
   }
 
   return {
-    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: { x: 1200, y: 1010 },
     makeRandom, isBlocked, placeName,

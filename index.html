@@ -15,6 +15,8 @@
     <div class="mail-counts">
       <span>✉ Letters in bag: <b id="bag-count">0</b></span>
       <span>Deliveries remaining: <b id="remaining-count">0</b></span>
+      <span>Score: <b id="score">0</b></span>
+      <span id="route-status"></span>
     </div>
     <details id="letters">
       <summary>Collected letters</summary>
@@ -24,14 +26,15 @@
 
   <button id="minimap-button" type="button" aria-label="Open village map">
     <canvas id="minimap"></canvas>
-    <span>Map (M)</span>
+    <span>Map &amp; routes (M / P)</span>
   </button>
 
   <div id="map-screen" role="dialog" aria-label="Village map" hidden>
     <div class="map-card">
       <canvas id="bigmap"></canvas>
       <div class="map-side">
-        <h2>Delivery destinations</h2>
+        <h2 id="map-title">Delivery destinations</h2>
+        <div id="planner"></div>
         <ol id="legend"></ol>
         <button id="map-close" type="button">Close (Esc)</button>
       </div>
@@ -53,6 +56,7 @@
   <!-- Plain scripts (not modules) so the game also runs from file:// -->
   <script src="js/world.js"></script>
   <script src="js/renderer.js"></script>
+  <script src="js/routes.js"></script>
   <script src="js/input.js"></script>
   <script src="js/player.js"></script>
   <script src="js/map.js"></script>

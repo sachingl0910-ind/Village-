@@ -33,7 +33,7 @@ VM.createMap = (player) => {
     return c;
   }
 
-  function paint(c, width, detailed) {
+  function paint(c, width, detailed, routes) {
     const { ellipse, rect, stroke, drawMarker } = VM.Renderer;
     const unit = BW / width; // world units in one screen pixel
     rect(c, B.left, B.top, BW, BH, '#8cc665');
@@ -63,6 +63,14 @@ VM.createMap = (player) => {
       }
     }
 
+    // Later routes are drawn thinner, so shared stretches still show every colour.
+    routes.forEach((r, i) => stroke(c, r.points, (detailed ? 9 - i * 3 : 3) * unit, r.color));
+    for (const h of W.hazards) {
+      const s = (detailed ? 9 : 4) * unit;
+      VM.Renderer.polygon(c, [[h.x, h.y - s], [h.x - s, h.y + s * 0.8], [h.x + s, h.y + s * 0.8]], '#d6231b');
+      if (detailed) rect(c, h.x - unit, h.y - s * 0.4, 2 * unit, s * 0.8, '#ffffff');
+    }
+
     const radius = (detailed ? 11 : 6) * unit;
     for (const d of W.destinations) drawMarker(c, d.x + d.w / 2, d.y + d.h * 0.55, d.id, d.roof, radius);
 
@@ -71,8 +79,12 @@ VM.createMap = (player) => {
     ellipse(c, player.x, player.y, 5 * unit, 5 * unit, '#e5231b');
   }
 
+  let openListener = () => {};
+
   function toggle(open = screen.hidden) {
+    const opening = open && screen.hidden;
     screen.hidden = !open;
+    if (opening) openListener();
     openButton.blur();
   }
 
@@ -81,13 +93,13 @@ VM.createMap = (player) => {
   screen.addEventListener('click', (e) => { if (e.target === screen) toggle(false); });
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (e.code === 'KeyM') toggle();
+    if (e.code === 'KeyM' || e.code === 'KeyP') toggle();
     if (e.code === 'Escape') toggle(false);
   });
 
-  function draw() {
+  function draw(routes = []) {
     const miniWidth = mini.clientWidth;
-    paint(prepare(mini, miniWidth), miniWidth, false);
+    paint(prepare(mini, miniWidth), miniWidth, false, routes);
     if (screen.hidden) return;
     // Leave room for the legend beside (landscape) or below (portrait) the map.
     const landscape = window.innerWidth > window.innerHeight;
@@ -97,8 +109,8 @@ VM.createMap = (player) => {
     ));
     big.style.width = width + 'px';
     big.style.height = (width * BH) / BW + 'px';
-    paint(prepare(big, width), width, true);
+    paint(prepare(big, width), width, true, routes);
   }
 
-  return { draw, isOpen: () => !screen.hidden };
+  return { draw, toggle, isOpen: () => !screen.hidden, onOpen: (listener) => { openListener = listener; } };
 };

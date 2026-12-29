@@ -7,6 +7,7 @@ VM.Player = class {
     this.y = y;
     this.radius = 12;
     this.speed = 170; // world units per second
+    this.drag = 1; // below 1 while wading through a hazard
     this.facing = 'down';
     this.walk = 0; // position in the step cycle
     this.stride = 0; // 0 = standing, 1 = full step
@@ -18,7 +19,7 @@ VM.Player = class {
   }
 
   update(dt, input) {
-    const top = this.speed * (input.run ? 1.7 : 1);
+    const top = this.speed * (input.run ? 1.7 : 1) * this.drag;
     // Ease the velocity towards the target, so starting, stopping and turning are smooth.
     const blend = 1 - Math.exp(-(input.x || input.y ? 12 : 16) * dt);
     this.vx += (input.x * top - this.vx) * blend;

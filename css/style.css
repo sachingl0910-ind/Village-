@@ -147,6 +147,15 @@ button { font: inherit; color: #4a2f1b; cursor: pointer; }
 #legend b { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; line-height: 22px; text-align: center; }
 #map-close { margin-top: 8px; padding: 6px 14px; border: 2px solid #8a5a32; border-radius: 16px; background: #fff; }
 
+.map-side { width: 240px; flex: none; }
+#legend[hidden] { display: none; }
+#route-status { font-weight: bold; }
+.choice { display: block; width: 100%; margin-bottom: 6px; padding: 7px 10px; text-align: left; font-size: 13px; background: #fff; border: 2px solid #8a5a32; border-radius: 10px; }
+.choice:hover, .choice:focus-visible { background: #ffeeb0; }
+.choice.route { border-left-width: 10px; }
+.choice strong, .choice span { display: block; }
+#planner p { font-size: 14px; margin-bottom: 8px; }
+
 @media (orientation: portrait) {
   .map-card { flex-direction: column; align-items: center; }
   #legend { columns: 2; column-gap: 20px; }

@@ -13,7 +13,8 @@
   const player = new VM.Player(World.spawn.x, World.spawn.y);
   const map = VM.createMap(player);
   const idle = { x: 0, y: 0, run: false };
-  const mail = VM.createMail(player, map.isOpen);
+  const mail = VM.createMail(player, map);
+  map.onOpen(mail.onMapOpen);
 
   const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
   const camera = { x: player.x, y: player.y };
@@ -52,6 +53,9 @@
     ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
     ctx.drawImage(ground, 0, 0);
     Renderer.drawRipples(ctx, time);
+    Renderer.drawHazards(ctx, time);
+    const route = mail.chosenRoute();
+    if (route) Renderer.drawRoute(ctx, route.points, time);
 
     // Scenery is already sorted by depth; slot the player in at the right place.
     let playerDrawn = false;
@@ -90,8 +94,8 @@
     player.update(dt, map.isOpen() ? idle : input.read());
     updateCamera(dt);
     render(now / 1000);
-    map.draw();
     mail.update();
+    map.draw(mail.mapRoutes());
 
     const name = World.placeName(player.x, player.y);
     if (name !== place) placeLabel.textContent = place = name;

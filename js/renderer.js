@@ -376,6 +376,54 @@ VM.Renderer = (() => {
     c.fillText(v.name, x, y + 10);
   }
 
+  // Hazards are drawn flat on the road, under everything that stands.
+  function drawHazards(c, time) {
+    for (const h of W.hazards) {
+      const { x, y, r } = h;
+      ellipse(c, x, y, r * 0.9, r * 0.6, h.type === 'mud' ? '#7a5634' : 'rgba(214, 72, 60, 0.18)');
+      if (h.type === 'mud') {
+        ellipse(c, x - r * 0.2, y - 4, r * 0.4, r * 0.2, '#94704a');
+        ellipse(c, x + r * 0.3, y + 6, r * 0.25, r * 0.13, '#5e4026');
+      } else if (h.type === 'geese') {
+        for (const [dx, dy, phase] of [[-13, 4, 0], [14, -6, 2]]) {
+          const gx = x + dx + Math.sin(time * 2 + phase) * 4;
+          const gy = y + dy;
+          ellipse(c, gx, gy, 11, 8, '#ffffff');
+          stroke(c, [[gx + 7, gy - 3], [gx + 11, gy - 15]], 5, '#ffffff');
+          ellipse(c, gx + 12, gy - 16, 4, 4, '#ffffff');
+          polygon(c, [[gx + 15, gy - 17], [gx + 22, gy - 15], [gx + 15, gy - 13]], '#f2902e');
+        }
+      } else if (h.type === 'dog') {
+        const wag = Math.sin(time * 9) * 4;
+        rect(c, x - 14, y - 12, 26, 15, '#8a5a32', 6);
+        ellipse(c, x + 13, y - 14, 9, 8, '#8a5a32');
+        ellipse(c, x + 9, y - 21, 3.5, 6, '#5c3a2a');
+        ellipse(c, x + 16, y - 15, 2, 2, '#1d1410');
+        stroke(c, [[x - 13, y - 9], [x - 21, y - 18 + wag]], 4, '#8a5a32');
+        for (const dx of [-9, 6]) rect(c, x + dx, y, 5, 8, '#5c3a2a');
+      } else {
+        polygon(c, [[x - 24, y - 16], [x + 20, y - 4], [x + 14, y + 12], [x - 28, y]], '#a5673c');
+        for (const [dx, dy] of [[-20, 8], [16, 14]]) {
+          ellipse(c, x + dx, y + dy, 10, 7, '#4a2f1b');
+          ellipse(c, x + dx, y + dy, 4, 3, '#b7ad9d');
+        }
+      }
+      polygon(c, [[x, y - r * 0.6 - 24], [x - 12, y - r * 0.6 - 4], [x + 12, y - r * 0.6 - 4]], '#ffd84d');
+      rect(c, x - 1.5, y - r * 0.6 - 18, 3, 8, '#5c1f1a');
+      rect(c, x - 1.5, y - r * 0.6 - 8, 3, 3, '#5c1f1a');
+    }
+  }
+
+  // Moving dots along the chosen route.
+  function drawRoute(c, points, time) {
+    c.save();
+    c.setLineDash([2, 18]);
+    c.lineDashOffset = -time * 30;
+    stroke(c, points, 11, '#ffffff');
+    stroke(c, points, 7, '#1f6feb');
+    c.restore();
+  }
+
   function drawFence(c, f) {
     if (f.vertical) {
       stroke(c, [[f.x, f.y - 16], [f.x, f.y + f.len - 16]], 5, '#b98a57');
@@ -437,5 +485,5 @@ VM.Renderer = (() => {
     }
   }
 
-  return { buildGround, buildScenery, drawRipples, drawMarkers, drawMarker, polygon, ellipse, rect, stroke };
+  return { buildGround, buildScenery, drawRipples, drawHazards, drawRoute, drawMarkers, drawMarker, polygon, ellipse, rect, stroke };
 })();
