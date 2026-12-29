@@ -1,0 +1,98 @@
+// Canvas setup, responsive scaling, camera and the main loop.
+(() => {
+  const World = VM.World;
+  const Renderer = VM.Renderer;
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const placeLabel = document.getElementById('place');
+
+  const ground = Renderer.buildGround();
+  const scenery = Renderer.buildScenery();
+  const input = VM.createInput(canvas);
+  const player = new VM.Player(World.spawn.x, World.spawn.y);
+
+  const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
+  const camera = { x: player.x, y: player.y };
+
+  function resize() {
+    view.width = window.innerWidth;
+    view.height = window.innerHeight;
+    view.dpr = Math.min(window.devicePixelRatio || 1, 2); // cap for performance
+    canvas.width = Math.round(view.width * view.dpr);
+    canvas.height = Math.round(view.height * view.dpr);
+
+    // Show roughly 620 world units across the shorter side, and never past the map edge.
+    const comfortable = Math.max(0.65, Math.min(view.width, view.height) / 620);
+    view.zoom = Math.max(comfortable, view.width / World.width, view.height / World.height);
+  }
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function updateCamera(dt) {
+    const halfW = view.width / view.zoom / 2;
+    const halfH = view.height / view.zoom / 2;
+    const ease = 1 - Math.exp(-8 * dt); // frame-rate independent smoothing
+    camera.x += (player.x - camera.x) * ease;
+    camera.y += (player.y - 30 - camera.y) * ease;
+    camera.x = clamp(camera.x, halfW, World.width - halfW);
+    camera.y = clamp(camera.y, halfH, World.height - halfH);
+  }
+
+  function render(time) {
+    const scale = view.zoom * view.dpr;
+    const left = camera.x - view.width / view.zoom / 2;
+    const top = camera.y - view.height / view.zoom / 2;
+    const right = left + view.width / view.zoom;
+    const bottom = top + view.height / view.zoom;
+
+    ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+    ctx.drawImage(ground, 0, 0);
+    Renderer.drawRipples(ctx, time);
+
+    // Scenery is already sorted by depth; slot the player in at the right place.
+    let playerDrawn = false;
+    for (const item of scenery) {
+      if (!playerDrawn && item.depth > player.y) {
+        player.draw(ctx, time);
+        playerDrawn = true;
+      }
+      if (item.right < left || item.left > right || item.bottom < top || item.top > bottom) continue;
+
+      const h = item.hides;
+      const covering = h && item.depth > player.y &&
+        player.x > h.left && player.x < h.right && player.y - 25 > h.top && player.y - 40 < h.bottom;
+      ctx.globalAlpha = covering ? 0.45 : 1;
+      item.draw(ctx, time);
+      ctx.globalAlpha = 1;
+    }
+    if (!playerDrawn) player.draw(ctx, time);
+
+    // Screen-space overlay.
+    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+    input.draw(ctx);
+  }
+
+  let last = performance.now();
+  let place = '';
+
+  function frame(now) {
+    // Cap the step so a background tab cannot teleport the player through walls.
+    const dt = clamp((now - last) / 1000, 0, 0.033);
+    last = now;
+
+    player.update(dt, input.read());
+    updateCamera(dt);
+    render(now / 1000);
+
+    const name = World.placeName(player.x, player.y);
+    if (name !== place) placeLabel.textContent = place = name;
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  updateCamera(1);
+  requestAnimationFrame(frame);
+})();
