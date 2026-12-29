@@ -42,6 +42,8 @@ VM.createTimer = (seconds) => {
     }
   }
 
+  show(); // the full time is on screen from the start
+
   return {
     start,
     tick,

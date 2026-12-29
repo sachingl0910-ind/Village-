@@ -19,6 +19,7 @@
   const mail = VM.createMail(player, map, timer, effects.emit);
   map.onOpen(mail.onMapOpen);
   const guide = VM.createGuide(player, mail);
+  const screens = VM.createScreens(map, mail);
   const movers = VM.createMovers();
   const tutorial = VM.createTutorial(player, mail);
 
@@ -102,14 +103,17 @@
     last = now;
 
     // The clock uses real time, but stops for the map and does not jump after a hidden tab.
-    if (!map.isOpen()) timer.tick(clamp(elapsed, 0, 0.25));
-    if (!mail.isOver()) player.update(dt, map.isOpen() ? idle : input.read());
+    // Everything in the village stands still behind the map, a menu or the end screen.
+    const halted = map.isOpen() || screens.isOpen();
+    if (!halted) timer.tick(clamp(elapsed, 0, 0.25));
+    if (!mail.isOver() && !screens.isOpen()) player.update(dt, map.isOpen() ? idle : input.read());
     updateCamera(dt);
     render(now / 1000);
-    if (!map.isOpen() && !mail.isOver()) movers.update(dt, player);
-    mail.update();
-    mail.checkDanger(movers.hit(player.x, player.y), dt);
-    if (!map.isOpen()) effects.update(dt, timer);
+    if (!halted && !mail.isOver()) movers.update(dt, player);
+    if (!screens.isOpen()) mail.update();
+    screens.update();
+    if (!screens.isOpen()) mail.checkDanger(movers.hit(player.x, player.y), dt);
+    if (!halted) effects.update(dt, timer);
     tutorial.update();
     map.draw(mail.mapRoutes(), mail.showOnMap);
     effects.drawScreen();

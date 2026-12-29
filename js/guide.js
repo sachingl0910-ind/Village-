@@ -83,7 +83,7 @@ VM.createGuide = (player, mail) => {
     let px = Math.max(width / 2 + 8, Math.min(view.width - width / 2 - 8, x));
     let py = Math.max(30, Math.min(view.height - 140, y));
     // Slide below the HUD or minimap if the pointer would be hidden behind them.
-    for (const selector of ['.hud', '#minimap-button']) {
+    for (const selector of ['#status', '.hud', '#minimap-button']) {
       const box = document.querySelector(selector).getBoundingClientRect();
       if (px + width / 2 > box.left && px - width / 2 < box.right && py - 15 < box.bottom) py = box.bottom + 22;
     }

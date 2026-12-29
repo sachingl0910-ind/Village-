@@ -208,7 +208,7 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (over || e.ctrlKey || e.metaKey || e.altKey || e.repeat || map.isOpen()) return;
+    if (over || e.ctrlKey || e.metaKey || e.altKey || e.repeat || map.isOpen() || !$('menu').hidden) return;
     if (e.code !== 'KeyE' && e.code !== 'Space') return;
     e.preventDefault();
     interact();
@@ -391,8 +391,6 @@ VM.createMail = (player, map, timer, emit = () => {}) => {
   }
 
   timer.onExpire(() => finish(false));
-  $('play-again').addEventListener('click', () => window.location.reload());
-  $('next-level').addEventListener('click', () => { window.location.search = '?level=2'; });
 
   const reached = (v) => near(v.x, v.y) || near(...door(v.place));
 
