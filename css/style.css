@@ -106,6 +106,9 @@ html, body {
 .end-card { margin: auto; width: min(360px, 100%); padding: 24px; text-align: center; color: #4a2f1b; background: #fff4d6; border: 3px solid #8a5a32; border-radius: 18px; }
 .end-card p { margin-top: 10px; }
 #end-score { font-size: 24px; font-weight: bold; }
+#end-best, #menu-best { font-size: 14px; font-weight: bold; color: #8a5a32; }
+#menu-best { margin-top: 10px; }
+#end-best:empty, #menu-best[hidden] { display: none; }
 .end-card { max-height: 100%; overflow-y: auto; }
 #end-stats { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; margin-top: 12px; font-size: 14px; text-align: left; }
 #end-stats dd { font-weight: bold; text-align: right; }

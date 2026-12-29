@@ -36,3 +36,4 @@ or you run head-on into something solid. Mud and broken carts only slow you down
 
 Each delivery earns points, with extra for a short route, a safe walk, a good route choice,
 speed without collisions, and a balance of speed and safety.
+Your best score on each level is saved in the browser, so you can try to beat it.

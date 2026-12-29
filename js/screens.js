@@ -12,6 +12,15 @@ VM.createScreens = (map, mail) => {
   const read = (area, key) => { try { return window[area].getItem(key); } catch { return null; } };
   const write = (area, key, value) => { try { window[area].setItem(key, value); } catch { /* not saved */ } };
 
+  // The highest score reached on each level, kept between visits.
+  const best = (n) => Number(read('localStorage', 'vm-best-' + n)) || 0;
+
+  function showBest() {
+    const parts = [1, 2].filter(best).map((n) => 'Level ' + n + ': ' + best(n));
+    $('menu-best').textContent = 'Best scores · ' + parts.join(' · ');
+    $('menu-best').hidden = mode !== 'start' || !parts.length;
+  }
+
   // Reloading gives a clean level. The flag says to skip the start screen afterwards.
   function load(nextLevel, skipStart) {
     write('sessionStorage', 'vm-skip-start', skipStart ? '1' : '0');
@@ -46,6 +55,7 @@ VM.createScreens = (map, mail) => {
     mode = next;
     menu.hidden = !mode;
     $('pause').hidden = !!mode;
+    showBest();
     if (!mode) return;
 
     const box = $('menu-buttons');
@@ -92,6 +102,14 @@ VM.createScreens = (map, mail) => {
     summarised = true;
     $('pause').hidden = true;
     summary($('end-summary-tiles'));
+    const score = Number($('score').textContent) || 0;
+    const previous = best(level);
+    if (score > previous) write('localStorage', 'vm-best-' + level, String(score));
+    $('end-best').textContent = score > previous
+      ? (previous ? '★ New best! Previous: ' + previous : '★ First score saved. Can you beat it?')
+      : previous ? 'Best on this level: ' + previous : '';
+    // Only a finished level can be "played again"; otherwise it is another try.
+    $('play-again').textContent = $('end-title').textContent.includes('complete!') ? 'Play again' : 'Try again';
     if (!$('next-level').hidden) write('localStorage', 'vm-unlocked', '2');
   }
 
