@@ -61,6 +61,12 @@ VM.createMap = (player) => {
 
     // Later routes are drawn thinner, so shared stretches still show every colour.
     routes.forEach((r, i) => stroke(c, r.points, (detailed ? 9 - i * 3 : 3) * unit, r.color));
+    for (const g of W.gates) {
+      const b = W.gateBox(g);
+      const thick = (detailed ? 6 : 3) * unit;
+      rect(c, g.vertical ? b.left : g.x - thick / 2, g.vertical ? g.y - thick / 2 : b.top,
+        g.vertical ? b.right - b.left : thick, g.vertical ? thick : b.bottom - b.top, g.closed ? '#c92a1e' : '#2e9e45');
+    }
     for (const m of W.movers) {
       c.save();
       c.setLineDash([4 * unit, 3 * unit]);

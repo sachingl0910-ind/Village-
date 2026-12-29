@@ -103,7 +103,7 @@
     if (!mail.isOver()) player.update(dt, map.isOpen() ? idle : input.read());
     updateCamera(dt);
     render(now / 1000);
-    if (!map.isOpen() && !mail.isOver()) movers.update(dt);
+    if (!map.isOpen() && !mail.isOver()) movers.update(dt, player);
     mail.update();
     mail.checkDanger(movers.hit(player.x, player.y, 10), dt);
     tutorial.update();

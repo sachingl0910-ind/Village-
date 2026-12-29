@@ -76,6 +76,15 @@ VM.Routes = (() => {
     return false;
   }));
 
+  const gatesOn = (points) => W.gates.filter((g) => {
+    const b = W.gateBox(g);
+    return points.some((p, i) => {
+      if (!i) return false;
+      const q = project([g.x, g.y], points[i - 1], p);
+      return q[0] >= b.left - 1 && q[0] <= b.right + 1 && q[1] >= b.top - 1 && q[1] <= b.bottom + 1;
+    });
+  });
+
   // True away from every road, lane and the square.
   function offRoad(x, y) {
     if (Math.hypot(x - W.square.x, y - W.square.y) < W.square.r) return false;
@@ -137,7 +146,8 @@ VM.Routes = (() => {
     const routes = [];
     const used = new Map(); // how often each street is already on a suggested route
     const streetKey = (a, b) => [key(a), key(b)].sort().join('|');
-    const danger = (a, b) => hazardsOn([a, b]).length * 1500;
+    const danger = (a, b) => hazardsOn([a, b]).length * 1500
+      + gatesOn([a, b]).reduce((sum, g) => sum + (g.closed ? g.left * 170 : 0), 0); // waiting costs distance
 
     function add(cost) {
       const points = search(list, from, to, cost);
@@ -167,7 +177,8 @@ VM.Routes = (() => {
     }
 
     const shortest = Math.min(...routes.map((r) => r.length));
-    const safest = [...routes].sort((a, b) => a.hazards.length - b.hazards.length || a.length - b.length)[0];
+    const trouble = (r) => r.hazards.length + gatesOn(r.points).filter((g) => g.closed).length;
+    const safest = [...routes].sort((a, b) => trouble(a) - trouble(b) || a.length - b.length)[0];
     const first = routes.find((r) => r.length <= shortest + 1);
     for (const r of routes) {
       // Only one route is called the shortest, even if two tie.
@@ -178,5 +189,5 @@ VM.Routes = (() => {
     return routes;
   }
 
-  return { plan, moversOn, hazardsOn, offRoad, lengthOf };
+  return { plan, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
 })();

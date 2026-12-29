@@ -34,6 +34,18 @@ VM.createMovers = () => {
     };
   }
 
+  // Opens and shuts the gates. A gate waits rather than closing on top of the messenger.
+  function updateGates(player) {
+    for (const g of W.gates) {
+      const phase = (time + g.offset) % (g.open + g.shut);
+      const due = phase >= g.open;
+      const b = W.gateBox(g);
+      const inWay = player && player.x > b.left - 16 && player.x < b.right + 16 && player.y > b.top - 16 && player.y < b.bottom + 16;
+      g.closed = due && (g.closed || !inWay);
+      g.left = due ? g.open + g.shut - phase : g.open - phase;
+    }
+  }
+
   // The dangerous thing touching a circle at (x, y), or null.
   const hit = (x, y, r) => W.movers.find((m) => {
     const s = state(m);
@@ -105,17 +117,47 @@ VM.createMovers = () => {
     }
   }
 
+  // Red bar across the road when shut; posts with a countdown either way.
+  function drawGate(c, g) {
+    const { ellipse, rect, stroke } = VM.Renderer;
+    const b = W.gateBox(g);
+    const ends = g.vertical ? [[b.left, g.y], [b.right, g.y]] : [[g.x, b.top], [g.x, b.bottom]];
+    const warning = !g.closed && g.left < 3;
+    if (g.closed) {
+      const bar = ends.map(([x, y]) => [x, y - 18]);
+      stroke(c, bar, 10, '#c92a1e');
+      c.save();
+      c.setLineDash([12, 14]);
+      stroke(c, bar, 10, '#ffffff');
+      c.restore();
+    }
+    for (const [x, y] of ends) {
+      rect(c, x - 5, y - 34, 10, 36, '#5c3a2a', 3);
+      ellipse(c, x, y - 36, 7, 7, g.closed ? '#e5231b' : warning && Math.sin(time * 14) > 0 ? '#ffd84d' : '#35b04a');
+    }
+    const [x, y] = ends[0];
+    rect(c, x - 16, y - 62, 32, 18, '#fff4d6', 6);
+    c.fillStyle = g.closed || warning ? '#c92a1e' : '#2f7343';
+    c.font = 'bold 12px "Trebuchet MS", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(Math.ceil(g.left) + 's', x, y - 52);
+  }
+
   const painters = { cart: drawCart, sheep: drawSheep, barrel: drawBarrel, spout: drawSpray };
 
   return {
     state,
     hit,
     drawGround,
-    update: (dt) => { time += dt; },
+    update: (dt, player) => { time += dt; updateGates(player); },
     // Standing things, for the game to sort by depth alongside the player.
-    actors: () => W.movers.map((m) => {
-      const s = state(m);
-      return { depth: s.y, draw: (c) => painters[m.type](c, m, s) };
-    }),
+    actors: () => [
+      ...W.movers.map((m) => {
+        const s = state(m);
+        return { depth: s.y, draw: (c) => painters[m.type](c, m, s) };
+      }),
+      ...W.gates.map((g) => ({ depth: W.gateBox(g).bottom, draw: (c) => drawGate(c, g) })),
+    ],
   };
 };

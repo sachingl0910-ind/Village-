@@ -18,6 +18,9 @@ VM.World = (() => {
   const patrol = (type, name, from, to, speed, pause, stage = 1) => ({ type, name, from, to, speed, pause, stage, r: { cart: 22, sheep: 20, barrel: 15 }[type] });
   const spout = (at, offset, stage) => ({ type: 'spout', name: 'burst pipe', from: at, to: at, quiet: 2.5, warn: 1.2, spray: 1.8, offset, stage, r: 26 });
 
+  const gate = (x, y, vertical, offset, stage) => ({ x, y, vertical, offset, stage, open: 14, shut: 9, closed: false, left: 14 - offset });
+  const pair = (a, b, stage) => [gate(...a, 0, stage), gate(...b, 11.5, stage)];
+
   // ---------- Level 1: a small village for learning the job ----------
   const tutorialVillage = () => ({
     seconds: 90,
@@ -61,24 +64,26 @@ VM.World = (() => {
 
   // ---------- Level 2: the full village ----------
   const bigVillage = () => ({
-    seconds: 180,
-    width: 2400,
-    height: 1800,
-    bounds: { left: 150, top: 160, right: 2250, bottom: 1690 },
+    seconds: 210,
+    width: 3000,
+    height: 2080,
+    bounds: { left: 150, top: 160, right: 2850, bottom: 1970 },
     square: { x: 1200, y: 900, r: 150 },
-    pond: { x: 2030, y: 1545, rx: 150, ry: 95 },
-    field: { x: 200, y: 1450, w: 380, h: 200 },
+    pond: { x: 2300, y: 1560, rx: 150, ry: 95 },
+    field: { x: 170, y: 1450, w: 200, h: 200 },
     spawn: { x: 1200, y: 1010 },
     // Three roads across and three down, so there is always another way round.
     roads: [
-      road('North Road', 90, [250, 420], [2150, 420]),
-      road('Market Road', 110, [-60, 900], [2460, 900]),
-      road('South Road', 90, [250, 1360], [2150, 1360]),
-      road('West Lane', 90, [420, 420], [420, 1360]),
-      road('Chapel Lane', 100, [1200, -60], [1200, 1860]),
-      road('East Lane', 90, [1980, 420], [1980, 1360]),
+      road('North Road', 90, [250, 420], [2750, 420]),
+      road('Market Road', 110, [-60, 900], [3060, 900]),
+      road('South Road', 90, [250, 1360], [2750, 1360]),
+      road('Lower Road', 90, [250, 1860], [2750, 1860]),
+      road('West Lane', 90, [420, 420], [420, 1860]),
+      road('Chapel Lane', 100, [1200, -60], [1200, 2140]),
+      road('East Lane', 90, [1980, 420], [1980, 1860]),
+      road('Orchard Road', 90, [2600, 420], [2600, 1860]),
     ],
-      houses: [
+    houses: [
       // North row
       house(230, 175, 180, 185, '#f6efe0', '#8b8f99', place(8, 'Windmill', 'mill')),
       house(620, 185, 190, 170, '#f6d9c4', '#c2477a', place(11, 'Tailor')),
@@ -99,14 +104,27 @@ VM.World = (() => {
       house(1390, 1085, 215, 185, '#d9d3cc', '#41414c', place(5, 'Smithy')),
       house(1710, 1095, 180, 175, '#f8ecc4', '#8d7a62'),
       house(2045, 1095, 175, 175, '#d8eef2', '#1f8c8c', place(10, "Fisher's Hut")),
+      // The eastern and lower districts
+      house(2280, 185, 190, 170, '#f6d9c4', '#8d7a62'),
+      house(2660, 635, 170, 170, '#e8d5ee', '#8d7a62'),
+      house(2280, 1090, 190, 175, '#dbe8cf', '#8d7a62'),
+      house(2665, 1085, 170, 175, '#eef6e8', '#6b8e23', place(16, 'Shepherd')),
+      house(850, 1630, 190, 175, '#f8e0ea', '#a3324f', place(15, 'Weaver')),
+      house(1350, 1630, 200, 175, '#f8ecc4', '#8d7a62'),
+      house(2250, 1630, 190, 175, '#d8eef2', '#2c4a7c', place(14, 'Ferry House')),
+      house(2660, 1630, 170, 175, '#e9eef2', '#8d7a62'),
     ],
     // Shortcuts between the roads and an orchard loop.
     lanes: [
       lane("Baker's Walk", [765, 420], [765, 1360]),
       lane('Inn Walk', [1660, 420], [1660, 1360]),
       lane('Orchard Path', [765, 1360], [765, 1560], [1660, 1560], [1660, 1360]),
-      lane('Farm Gate', [360, 1360], [360, 1450]),
-      lane('Pond Steps', [1980, 1360], [1980, 1465]),
+      lane('Farm Gate', [330, 1360], [330, 1460]),
+      lane('Pond Steps', [2300, 1360], [2300, 1470]),
+      lane('Hill Cut', [1980, 420], [2600, 900]),
+      lane('Meadow Cut', [765, 1560], [420, 1860]),
+      lane('Ferry Cut', [1660, 1560], [1980, 1860]),
+      lane('Weir Walk', [765, 1560], [765, 1860]),
     ],
     fountain: { x: 1200, y: 900, r: 52 },
     well: { x: 620, y: 1035 },
@@ -128,6 +146,9 @@ VM.World = (() => {
       [11, 'Nell', ['#c2477a', '#1f1410', null], 'Your blue thread has arrived.', 'Now I can finish the wedding coat.', 2],
       [12, 'Mr Quill', ['#4b4a9e', '#d9d4c8', '#2b2b2b'], 'Two books are overdue at the school.', 'I shall remind them politely.', 2],
       [13, 'Bea', ['#d4b21c', '#6b3a1c', '#fff1cc'], 'The baker wants three jars of honey.', 'Fresh from the hive this week!', 3],
+      [14, 'Captain Rowe', ['#2c4a7c', '#c9c4ba', '#1f2f4f'], 'The river is rising. Tie up the ferry.', 'Aye, I will see to the ropes.', 3],
+      [15, 'Wenna', ['#a3324f', '#5a2a1a', null], 'Ten fleeces are ready for you.', 'The loom will be busy!', 3],
+      [16, 'Old Tam', ['#6b8e23', '#e8e8e8', '#8a5a32'], 'A stray lamb was seen by the mill.', 'That rascal. Thank you!', 3],
     ],
     hazards: [
       hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! Safety bonus reduced.'),
@@ -140,19 +161,28 @@ VM.World = (() => {
       hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.', 3),
     ],
     movers: [
-      patrol('cart', 'hay cart', [1300, 900], [1900, 900], 90, 1),
+      patrol('cart', 'hay cart', [1300, 900], [1850, 900], 90, 1),
       patrol('sheep', 'sheep crossing', [1143, 520], [1257, 520], 40, 2),
-      patrol('barrel', 'rolling barrel', [1270, 420], [1900, 420], 120, 0.8, 2),
+      patrol('barrel', 'rolling barrel', [1270, 420], [1850, 420], 120, 0.8, 2),
       patrol('sheep', 'sheep crossing', [1330, 1310], [1330, 1410], 40, 2, 2),
       patrol('cart', 'hay cart', [480, 1360], [1100, 1360], 100, 1, 3),
       patrol('barrel', 'rolling barrel', [420, 500], [420, 1000], 130, 0.8, 3),
-      spout([1980, 1150], 0, 3),
+      spout([1980, 1240], 0, 3),
+      patrol('cart', 'hay cart', [1300, 1860], [1850, 1860], 95, 1, 2),
+      patrol('barrel', 'rolling barrel', [2600, 500], [2600, 800], 125, 0.8, 3),
       spout([765, 700], 2.5, 3),
+    ],
+    // `vertical` means the gate sits on a road running up and down.
+    gates: [
+      ...pair([1900, 900, false], [1900, 420, false], 1),
+      ...pair([1200, 1150, true], [765, 1050, true], 2),
+      ...pair([1980, 1080, true], [2600, 1100, true], 3),
     ],
     labels: [
       ['North Road', 1010, 420], ['Market Road', 600, 900], ['South Road', 1420, 1360],
       ['West Lane', 420, 535, true], ['Chapel Lane', 1200, 570, true], ['East Lane', 1980, 1060, true],
       ["Baker's Walk", 765, 1040, true], ['Inn Walk', 1660, 1040, true], ['Orchard Path', 970, 1560],
+      ['Lower Road', 1500, 1860], ['Orchard Road', 2600, 1200, true],
     ],
   });
 
@@ -161,9 +191,11 @@ VM.World = (() => {
   // Only the hazards for the current delivery round are out on the roads.
   const hazards = [];
   const movers = [];
+  const gates = [];
   const setStage = (stage) => {
     hazards.splice(0, hazards.length, ...layout.hazards.filter((h) => h.stage <= stage));
     movers.splice(0, movers.length, ...layout.movers.filter((m) => m.stage <= stage));
+    gates.splice(0, gates.length, ...(layout.gates || []).filter((g) => g.stage <= stage));
   };
   setStage(1);
   const destinations = houses.filter((h) => h.id).sort((a, b) => a.id - b.id);
@@ -254,7 +286,8 @@ VM.World = (() => {
     }
   }
   // Scattered trees inside the village.
-  for (let i = 0; i < 900 && trees.length < 320; i++) {
+  const amountOfTrees = (width * height) / (2400 * 1800);
+  for (let i = 0; i < 900 * Math.max(1, amountOfTrees) && trees.length < 320 * Math.max(1, amountOfTrees); i++) {
     const x = 150 + random() * (width - 300);
     const y = 180 + random() * (height - 300);
     // Keep a little space between trunks, and keep canopies off the rooftops.
@@ -323,11 +356,20 @@ VM.World = (() => {
     ].sort((a, b) => a.depth - b.depth)[0];
   }
 
+  // A shut gate is solid. It reaches past the road on both sides.
+  function gateBox(g) {
+    const across = (g.vertical ? 50 : 55) + 36;
+    const w = g.vertical ? across : 8;
+    const h = g.vertical ? 8 : across;
+    return box(g.x - w, g.y - h, g.x + w, g.y + h);
+  }
+  const shutGates = () => gates.filter((g) => g.closed).map(gateBox);
+
   const outside = (x, y, r) => x < bounds.left + r || y < bounds.top + r || x > bounds.right - r || y > bounds.bottom - r;
 
   // Would a circle of radius r at (x, y) overlap something solid?
   function isBlocked(x, y, r) {
-    return outside(x, y, r) || solids.some((s) => pushOut(s, x, y, r));
+    return outside(x, y, r) || solids.some((s) => pushOut(s, x, y, r)) || shutGates().some((s) => pushOut(s, x, y, r));
   }
 
   // The nearest free spot to where the messenger wants to be, or null if wedged.
@@ -336,7 +378,7 @@ VM.World = (() => {
       x = Math.max(bounds.left + r, Math.min(bounds.right - r, x));
       y = Math.max(bounds.top + r, Math.min(bounds.bottom - r, y));
       let moved = false;
-      for (const s of solids) {
+      for (const s of [...solids, ...shutGates()]) {
         const out = pushOut(s, x, y, r);
         if (out) { ({ x, y } = out); moved = true; }
       }
@@ -359,7 +401,7 @@ VM.World = (() => {
   }
 
   return {
-    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, movers, setStage, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, movers, gates, gateBox, setStage, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: layout.spawn, level: levelId, seconds: layout.seconds, labels: layout.labels,
     makeRandom, isBlocked, resolve, placeName,
