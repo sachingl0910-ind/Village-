@@ -13,6 +13,7 @@
   const player = new VM.Player(World.spawn.x, World.spawn.y);
   const map = VM.createMap(player);
   const idle = { x: 0, y: 0, run: false };
+  const mail = VM.createMail(player, map.isOpen);
 
   const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
   const camera = { x: player.x, y: player.y };
@@ -70,7 +71,8 @@
     }
     if (!playerDrawn) player.draw(ctx, time);
 
-    Renderer.drawMarkers(ctx, time); // on top, so trees never hide them
+    Renderer.drawMarkers(ctx, time, mail.isDelivered); // on top, so trees never hide them
+    mail.draw(ctx, time);
 
     // Screen-space overlay.
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -89,6 +91,7 @@
     updateCamera(dt);
     render(now / 1000);
     map.draw();
+    mail.update();
 
     const name = World.placeName(player.x, player.y);
     if (name !== place) placeLabel.textContent = place = name;

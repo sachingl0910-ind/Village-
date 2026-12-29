@@ -239,10 +239,11 @@ VM.Renderer = (() => {
     c.fillText(id, x, y + 1);
   }
 
-  function drawMarkers(c, time) {
+  function drawMarkers(c, time, isDelivered) {
     for (const h of W.destinations) {
       const offset = h.type ? h.w / 2 + 8 : 0; // keep clear of the spire and sails
-      drawMarker(c, h.x + h.w / 2 + offset, h.y - 14 + Math.sin(time * 2.5 + h.id) * 4, h.id, h.roof, 17);
+      drawMarker(c, h.x + h.w / 2 + offset, h.y - 14 + Math.sin(time * 2.5 + h.id) * 4,
+        isDelivered(h.id) ? '✓' : h.id, h.roof, 17);
     }
   }
 
@@ -330,6 +331,51 @@ VM.Renderer = (() => {
     rect(c, m.x + 14, m.y - 52, 9, 7, '#ffd84d');
   }
 
+  // The collection point: a tall red pillar box with a MAIL plate.
+  function drawMailPoint(c, m) {
+    shadow(c, m.x + 4, m.y, 24, 8);
+    rect(c, m.x - 19, m.y - 6, 38, 8, '#5c1f1a', 3);
+    rect(c, m.x - 15, m.y - 52, 30, 48, '#d6483c', [14, 14, 2, 2]);
+    rect(c, m.x - 18, m.y - 44, 36, 6, '#a9342b', 3);
+    rect(c, m.x - 9, m.y - 33, 18, 4, '#3a1210', 2);
+    rect(c, m.x - 12, m.y - 24, 24, 12, '#fff1cc', 2);
+    c.fillStyle = '#5c3a2a';
+    c.font = 'bold 8px "Trebuchet MS", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('MAIL', m.x, m.y - 17.5);
+  }
+
+  function drawVillager(c, v, time) {
+    const { x, y } = v;
+    const bob = Math.sin(time * 2 + v.id) * 1.2;
+    shadow(c, x, y, 13, 5);
+    for (const dx of [-5, 5]) {
+      stroke(c, [[x + dx, y - 16], [x + dx, y - 4]], 6, '#4f4660');
+      ellipse(c, x + dx, y - 3, 5, 3.5, '#4a2f1b');
+    }
+    for (const dx of [-1, 1]) stroke(c, [[x + dx * 9, y - 30 + bob], [x + dx * 13, y - 19 + bob]], 5, v.shirt);
+    rect(c, x - 10, y - 36 + bob, 20, 23, v.shirt, 7);
+    ellipse(c, x, y - 45 + bob, 11, 11, '#f2c49b');
+    ellipse(c, x, y - 53 + bob, 11, 5, v.hair);
+    for (const dx of [-9, 9]) ellipse(c, x + dx, y - 46 + bob, 3.5, 7, v.hair);
+    const blink = (time + v.id * 0.7) % 4 < 0.13;
+    for (const dx of [-4, 4]) ellipse(c, x + dx, y - 45 + bob, 1.6, blink ? 0.5 : 2.1, '#33241c');
+    stroke(c, [[x - 3, y - 40 + bob], [x, y - 39 + bob], [x + 3, y - 40 + bob]], 1.4, '#a0583f');
+    if (v.hat) {
+      ellipse(c, x, y - 54 + bob, 13, 4, v.hat);
+      ellipse(c, x, y - 57 + bob, 8, 6, v.hat);
+    }
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = 'rgba(40, 30, 20, 0.85)';
+    c.lineWidth = 3;
+    c.font = 'bold 11px "Trebuchet MS", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.strokeText(v.name, x, y + 10);
+    c.fillText(v.name, x, y + 10);
+  }
+
   function drawFence(c, f) {
     if (f.vertical) {
       stroke(c, [[f.x, f.y - 16], [f.x, f.y + f.len - 16]], 5, '#b98a57');
@@ -365,6 +411,9 @@ VM.Renderer = (() => {
     for (const l of W.lamps) add(l.y, l.x - 20, l.y - 85, l.x + 20, l.y + 6, (c) => drawLamp(c, l));
     for (const b of W.benches) add(b.y, b.x - 42, b.y - 34, b.x + 42, b.y + 12, (c) => drawBench(c, b));
     for (const m of W.mailboxes) add(m.y, m.x - 20, m.y - 55, m.x + 25, m.y + 8, (c) => drawMailbox(c, m));
+    const mail = W.mailPoint;
+    add(mail.y, mail.x - 26, mail.y - 58, mail.x + 30, mail.y + 10, (c) => drawMailPoint(c, mail));
+    for (const v of W.villagers) add(v.y, v.x - 45, v.y - 68, v.x + 45, v.y + 18, (c, t) => drawVillager(c, v, t));
     for (const fence of W.fences) {
       const w = fence.vertical ? 0 : fence.len;
       const h = fence.vertical ? fence.len : 0;

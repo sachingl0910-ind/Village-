@@ -57,6 +57,49 @@ html, body {
   .hint.touch { display: block; }
 }
 
+/* ---------- Mail HUD ---------- */
+.hud { max-width: min(330px, calc(100vw - 170px)); }
+.mail-counts { display: flex; flex-direction: column; margin-top: 6px; font-size: clamp(12px, 1.8vw, 14px); }
+#letters { pointer-events: auto; margin-top: 6px; font-size: 13px; }
+#letters summary { cursor: pointer; font-weight: bold; }
+#letter-list { list-style: none; max-height: 45vh; overflow-y: auto; touch-action: pan-y; }
+#letter-list li { margin-top: 6px; }
+#letter-list strong, #letter-list span { display: block; }
+#letter-list li.done { opacity: 0.5; }
+
+#action, #toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
+  border: 2px solid #8a5a32;
+  border-radius: 24px;
+}
+#action { bottom: 68px; padding: 12px 24px; font-weight: bold; background: #ffd84d; }
+#toast { bottom: 128px; padding: 8px 16px; background: #fff4d6; color: #4a2f1b; pointer-events: none; }
+#action[hidden], #toast[hidden] { display: none; }
+
+#confirm {
+  position: fixed;
+  left: 50%;
+  bottom: 68px;
+  transform: translateX(-50%);
+  width: min(340px, calc(100% - 24px));
+  padding: 12px 18px;
+  text-align: center;
+  color: #4a2f1b;
+  background: #fff4d6;
+  border: 3px solid #3d8a52;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+#confirm[hidden] { display: none; }
+#confirm h2 { font-size: 18px; color: #2f7343; margin-bottom: 4px; }
+#confirm p { font-size: 14px; margin-bottom: 4px; }
+
 /* ---------- Minimap and full map ---------- */
 button { font: inherit; color: #4a2f1b; cursor: pointer; }
 

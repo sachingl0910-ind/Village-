@@ -67,7 +67,26 @@ VM.World = (() => {
   const lamps = [[1065, 825], [1335, 825], [1065, 1000], [1335, 1000], [485, 485], [1915, 485], [485, 1295], [1915, 1295]]
     .map(([x, y]) => ({ x, y }));
   const benches = [[1105, 775], [1295, 775], [1845, 1500]].map(([x, y]) => ({ x, y }));
-  const mailboxes = [[1035, 825], [1140, 1130]].map(([x, y]) => ({ x, y }));
+  const mailboxes = [[1140, 1130]].map(([x, y]) => ({ x, y }));
+
+  const mailPoint = { x: 975, y: 832 }; // letter collection, outside the Post Office
+
+  // One villager beside each delivery door (the Post Office, id 1, is where mail starts).
+  // Looks are [shirt, hair, hat or null].
+  const villagers = [
+    [2, 'Marta', ['#e9855b', '#7a4a2a', '#ffffff'], 'The flour cart arrives on Monday.', 'Monday! I will warm up the ovens.'],
+    [3, 'Brother Aldo', ['#7a5a48', '#b9b2a6', null], 'The new bell rope is ready.', 'At last, the bell can ring again.'],
+    [4, 'Rosa', ['#b4548f', '#3a2418', null], 'Please save two rooms for Friday.', 'Two rooms, with fresh sheets. Done!'],
+    [5, 'Bram', ['#5f6472', '#2b2b2b', '#8a5a32'], 'Four horseshoes needed by noon.', 'By noon? I had better light the forge.'],
+    [6, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.'],
+    [7, 'Sage', ['#6fa352', '#e8d9a0', '#8d6bb0'], 'Could you spare some mint tea?', 'Of course. I picked it this morning.'],
+    [8, 'Old Piet', ['#8b8f99', '#e8e8e8', '#4a5a78'], 'Strong winds are due this week.', 'Good! The sails will turn all week.'],
+    [9, 'Hattie Hollin', ['#d1a13b', '#8a4b24', '#e6cf7a'], 'Your seed order is in.', 'Just in time for planting.'],
+    [10, 'Finn', ['#2f8f9e', '#5a3a22', '#e8b23c'], 'The inn would like six trout.', 'Six trout! Off to the pond I go.'],
+  ].map(([id, name, [shirt, hair, hat], message, thanks]) => {
+    const place = destinations.find((d) => d.id === id);
+    return { id, name, shirt, hair, hat, message, thanks, place, x: place.x + place.w / 2 + 46, y: place.y + place.h + 12 };
+  });
 
   // Fence around the farm field, with a gate gap on the top edge.
   const fences = [
@@ -118,7 +137,7 @@ VM.World = (() => {
     if (Math.hypot(x - square.x, y - square.y) < square.r + gap) return false;
     if (((x - pond.x) / (pond.rx + gap)) ** 2 + ((y - pond.y) / (pond.ry + gap)) ** 2 < 1) return false;
     if (x > field.x - gap && x < field.x + field.w + gap && y > field.y - gap && y < field.y + field.h + gap) return false;
-    const props = [well, ...lamps, ...benches, ...mailboxes];
+    const props = [...villagers, mailPoint, well, ...lamps, ...benches, ...mailboxes];
     return !props.some((p) => Math.hypot(x - p.x, y - p.y) < gap + 30);
   }
 
@@ -178,6 +197,8 @@ VM.World = (() => {
     ...lamps.map((l) => ({ x: l.x, y: l.y - 3, r: 7 })),
     ...mailboxes.map((m) => ({ x: m.x, y: m.y - 3, r: 10 })),
     { x: fountain.x, y: fountain.y, r: fountain.r },
+    { x: mailPoint.x, y: mailPoint.y - 4, r: 16 },
+    ...villagers.map((v) => ({ x: v.x, y: v.y - 4, r: 10 })),
     { x: well.x, y: well.y - 12, r: 30 },
   ];
 
@@ -207,7 +228,7 @@ VM.World = (() => {
   }
 
   return {
-    width, height, bounds, square, pond, field, roads, paths, houses, destinations, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: { x: 1200, y: 1010 },
     makeRandom, isBlocked, placeName,
