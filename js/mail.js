@@ -15,7 +15,8 @@ VM.createMail = (player, map, timer) => {
   const CHOICE_MAX = 40; // extra for picking an efficient route
   const QUICK = 80; // fast delivery with no collisions
   const STEADY = 40; // slightly slower, still with no collisions
-  const MOST = BASE + SHORT_MAX + SAFE_MAX + CHOICE_MAX + QUICK; // best possible delivery
+  const BALANCE = 100; // extra for being both fast and safe
+  const MOST = BASE + SHORT_MAX + SAFE_MAX + CHOICE_MAX + QUICK + BALANCE; // best possible delivery
   const COLORS = ['#1f6feb', '#e8590c', '#8a2be2'];
   const $ = (id) => document.getElementById(id);
 
@@ -27,6 +28,7 @@ VM.createMail = (player, map, timer) => {
   const open = (l) => !l.delivered && l.stage <= round();
   let collected = false;
   let score = 0;
+  let distance = 0; // everything walked this level, in world units
   let lives = LIVES;
   let lastLoss = ''; // what took the latest life
   let crashesSeen = player.crashes;
@@ -64,7 +66,7 @@ VM.createMail = (player, map, timer) => {
   // `choice` remembers the first route picked for each recipient, so re-planning
   // next to the door cannot earn a better mark.
   const startTrip = () => {
-    trip = { from: [player.x, player.y], walked: 0, hit: new Set(), damage: 0, choice: {}, left: timer.remaining(), bumps: player.bumps };
+    trip = { from: [player.x, player.y], steps: 0, walked: 0, hit: new Set(), damage: 0, choice: {}, left: timer.remaining(), bumps: player.bumps };
   };
   const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
   const rating = (points) => Math.max(1, Math.round((points / MOST) * 5));
@@ -142,7 +144,11 @@ VM.createMail = (player, map, timer) => {
           if (g.spots) return g.closed ? ' · ' + g.name + ' BLOCKS it, clear in' + s : ' · ' + g.name + ' coming in' + s;
           return g.closed ? ' · gate SHUT, opens in' + s : ' · gate open, shuts in' + s;
         }).join('');
-      pick.append(element('strong', route.label + ' · ' + paces(route.length) + ' paces'), element('span', risks));
+      pick.append(
+        element('strong', route.label + ' · ' + paces(route.length) + ' paces' + (route.extra ? ' (+' + route.extra + '%)' : '')),
+        element('span', risks),
+        element('em', route.level + ' risk', 'risk-' + route.level.toLowerCase()),
+      );
       for (const type of ['mouseenter', 'focus']) pick.addEventListener(type, () => { preview = i; });
       for (const type of ['mouseleave', 'blur']) pick.addEventListener(type, () => { preview = -1; });
       pick.addEventListener('click', () => follow(route));
@@ -212,11 +218,34 @@ VM.createMail = (player, map, timer) => {
   });
   panel.addEventListener('toggle', () => panel.querySelector('summary').blur());
 
-  function score_(trip, place) {
+  // Length of a route up to the point where the delivery would count.
+  function untilArrival(points, villager) {
+    const spot = door(villager.place);
+    const arrived = (x, y) => Math.hypot(x - villager.x, y - villager.y) < REACH || Math.hypot(x - spot[0], y - spot[1]) < REACH;
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+      const [ax, ay] = points[i - 1];
+      const piece = Math.hypot(points[i][0] - ax, points[i][1] - ay);
+      for (let d = 0; d < piece; d += 4) {
+        if (arrived(ax + ((points[i][0] - ax) * d) / piece, ay + ((points[i][1] - ay) * d) / piece)) return length + d;
+      }
+      length += piece;
+    }
+    return length;
+  }
+
+  function score_(trip, letter) {
+    const place = letter.place;
     // The shortest way from where this trip began sets the standard.
-    const best = Math.min(...Routes.plan(trip.from, door(place)).map((r) => r.length));
+    const best = Math.max(20, Math.min(...Routes.plan(trip.from, door(place)).map((r) => untilArrival(r.points, letter.villager))));
     const extra = Math.max(0, trip.walked / best - 1.03);
+    // Balance takes the weaker of speed and safety, so neither can be ignored.
+    const fair = best / 170 + 1.5; // seconds: a steady walk along the shortest way
+    const speed = Math.max(0, Math.min(1, 2 - (trip.left - timer.remaining()) / fair));
+    const safety = Math.max(0, 1 - 0.5 * (trip.hit.size + trip.damage));
     return {
+      best,
+      balance: Math.round(BALANCE * Math.min(speed, safety)),
       short: Math.round(SHORT_MAX * Math.max(0, 1 - 2 * extra)),
       safe: Math.max(0, SAFE_MAX - HAZARD_COST * (trip.hit.size + trip.damage)),
     };
@@ -224,15 +253,16 @@ VM.createMail = (player, map, timer) => {
 
   function deliver(letter) {
     const before = round();
-    const bonus = score_(trip, letter.place);
+    const bonus = score_(trip, letter);
     const par = trip.par[letter.place.id];
     const clean = !bumped() && !trip.hit.size && !trip.damage;
     const speed = !clean ? 0 : taken() <= par.quick ? QUICK : taken() <= par.steady ? STEADY : 0;
     const choice = trip.choice[letter.place.id];
-    const points = BASE + bonus.short + bonus.safe + choice + speed;
+    const points = BASE + bonus.short + bonus.safe + choice + speed + bonus.balance;
     results.push({
-      name: letter.to, points, clean, quick: speed === QUICK, walked: trip.walked, seconds: taken(),
-      bumps: bumped(), hazards: trip.hit.size, parts: { Delivery: BASE, 'Route choice': choice, 'Short walk': bonus.short, 'Safe walk': bonus.safe, Speed: speed },
+      name: letter.to, points, clean, steps: trip.steps, best: bonus.best,
+      efficiency: Math.min(1, bonus.best / Math.max(1, trip.walked)), quick: speed === QUICK, walked: trip.walked, seconds: taken(),
+      bumps: bumped(), hazards: trip.hit.size, parts: { Delivery: BASE, 'Route choice': choice, 'Short walk': bonus.short, 'Safe walk': bonus.safe, Speed: speed, Balance: bonus.balance },
     });
     score += points;
     letter.delivered = true;
@@ -241,7 +271,7 @@ VM.createMail = (player, map, timer) => {
     $('confirm-title').textContent = all ? '★ All messages delivered!' : '✓ Message delivered! +' + points;
     $('confirm-who').textContent = letter.to + ': “' + letter.villager.thanks + '”';
     $('confirm-reply').textContent = 'Delivery ' + BASE + ' · Route choice +' + choice + ' · Short +' + bonus.short
-      + ' · Safe +' + bonus.safe + ' · ' + (speed ? (speed === QUICK ? 'Quick and clean +' : 'Clean +') + speed
+      + ' · Safe +' + bonus.safe + ' · Balance +' + bonus.balance + ' · ' + (speed ? (speed === QUICK ? 'Quick and clean +' : 'Clean +') + speed
         : clean ? 'Too slow for a speed bonus' : 'No speed bonus after a collision');
     $('confirm-progress').textContent = all
       ? stars(rating(points)) + ' · Final score ' + score + ' of ' + letters.length * MOST
@@ -259,6 +289,12 @@ VM.createMail = (player, map, timer) => {
     startTrip();
     refresh();
     if (all) finish(true);
+  }
+
+  // Shortest possible distance against distance walked, over every delivery so far.
+  function efficiency() {
+    const walked = results.reduce((sum, r) => sum + r.best / r.efficiency, 0);
+    return walked ? Math.round((100 * results.reduce((sum, r) => sum + r.best, 0)) / walked) : null;
   }
 
   function performanceText() {
@@ -284,7 +320,8 @@ VM.createMail = (player, map, timer) => {
     if (shut) live = (shut.spots ? shut.name + ' ahead: ' : 'Gate shut ahead: ') + Math.ceil(shut.left) + 's. Wait, or press P to re-route. ' + live;
     const last = results[results.length - 1];
     const record = last ? performanceText() + ' · Last +' + last.points : '';
-    for (const [id, text] of [['trip-status', live], ['performance', record]]) {
+    const travel = collected ? 'Walked ' + paces(distance) + ' paces' + (last ? ' · Efficiency ' + efficiency() + '%' : '') : '';
+    for (const [id, text] of [['trip-status', live], ['travel', travel], ['performance', record]]) {
       if ($(id).textContent !== text) $(id).textContent = text;
     }
   }
@@ -298,7 +335,9 @@ VM.createMail = (player, map, timer) => {
     const rows = [
       ['Deliveries', results.length + ' of ' + letters.length],
       ['Time used', clockText(Math.floor(W.seconds - timer.remaining()))],
-      ['Distance walked', paces(sum((r) => r.walked)) + ' paces'],
+      ['Total distance', paces(distance) + ' paces'],
+      ['Shortest by road', paces(sum((r) => r.best)) + ' paces'],
+      ['Route efficiency', results.length ? efficiency() + '%' : 'none'],
       ['Collisions', sum((r) => r.bumps)],
       ['Hazards hit', sum((r) => r.hazards)],
       ['Dangerous hits', hits],
@@ -311,6 +350,12 @@ VM.createMail = (player, map, timer) => {
     const table = $('end-stats');
     table.replaceChildren();
     for (const [label, value] of rows) table.append(element('dt', label), element('dd', String(value)));
+    const log = $('end-log');
+    log.replaceChildren();
+    for (const r of results) {
+      log.append(element('li', r.name + ': ' + paces(r.steps) + ' paces · ' + Math.round(r.efficiency * 100) + '% efficient · '
+        + Math.round(r.seconds) + 's · +' + r.points));
+    }
   }
 
   // The level is complete only when every letter is delivered. Running out of time fails it.
@@ -412,6 +457,8 @@ VM.createMail = (player, map, timer) => {
     if (collected && letters.some((l) => !l.delivered)) {
       // Cutting across the grass counts as extra distance.
       if (step) trip.walked += step * (Routes.offRoad(player.x, player.y) ? 1.8 : 1);
+      trip.steps += step;
+      distance += step;
       if (hazard && !trip.hit.has(hazard)) {
         trip.hit.add(hazard);
         // Animals bite; mud and broken carts only slow you down.

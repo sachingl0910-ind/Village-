@@ -142,6 +142,11 @@ VM.Routes = (() => {
   const lengthOf = (points) => points.reduce((sum, p, i) => (i ? sum + dist(points[i - 1], p) : 0), 0);
 
   // Up to three clearly different routes: the shortest, the safest and another way round.
+  // How dangerous a stretch of road is: biting animals count most, slow spots least.
+  const risk = (points) => hazardsOn(points).reduce((sum, h) => sum + (h.type === 'dog' || h.type === 'geese' ? 3 : 1), 0)
+    + moversOn(points).length + gatesOn(points).filter((g) => delay(g)).length * 2;
+  const riskLevel = (value) => (value <= 1 ? 'Low' : value <= 4 ? 'Medium' : 'High');
+
   function plan(from, to) {
     const list = edges.slice();
     attach(list, from);
@@ -173,24 +178,28 @@ VM.Routes = (() => {
       if (!same) routes.push({ points, length, streets, hazards: hazardsOn(points) });
     }
 
-    add(dist);
-    add((a, b) => dist(a, b) + danger(a, b));
+    add(dist); // fastest, whatever is in the way
+    add((a, b) => dist(a, b) + risk([a, b]) * 700); // goes far out of its way to stay safe
+    add((a, b) => dist(a, b) + risk([a, b]) * 150); // a short detour for a fair amount of safety
     for (let tries = 0; tries < 12 && routes.length < 3; tries++) {
       add((a, b) => dist(a, b) * (1 + (0.4 + tries * 0.4) * (used.get(streetKey(a, b)) || 0)) + danger(a, b) * 0.2);
     }
 
     const shortest = Math.min(...routes.map((r) => r.length));
-    const trouble = (r) => r.hazards.length + gatesOn(r.points).filter((g) => delay(g)).length;
-    const safest = [...routes].sort((a, b) => trouble(a) - trouble(b) || a.length - b.length)[0];
-    const first = routes.find((r) => r.length <= shortest + 1);
+    for (const r of routes) r.risk = risk(r.points);
+    const quickest = routes.find((r) => r.length <= shortest + 1);
+    const safest = [...routes].sort((a, b) => a.risk - b.risk || a.length - b.length)[0];
+    // Only one route is called the shortest, even if two tie.
+    const short = safest.length <= shortest + 1 ? safest : quickest;
     for (const r of routes) {
-      // Only one route is called the shortest, even if two tie.
-      const isShortest = r === (safest.length <= shortest + 1 ? safest : first);
-      r.label = isShortest && r === safest ? 'Shortest and safest'
-        : isShortest ? 'Shortest' : r === safest ? 'Safest' : 'Alternative';
+      r.extra = Math.round((r.length / shortest - 1) * 100); // percent longer than the shortest
+      r.level = riskLevel(r.risk);
+      r.label = r === short ? (r === safest ? 'Shortest and safest' : 'Shortest')
+        : r === safest ? 'Safest'
+        : r.risk < short.risk && r.length < safest.length ? 'Balanced' : 'Alternative';
     }
     return routes;
   }
 
-  return { plan, delay, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
+  return { plan, risk, riskLevel, delay, gatesOn, moversOn, hazardsOn, offRoad, lengthOf };
 })();
