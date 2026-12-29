@@ -158,8 +158,10 @@ VM.Routes = (() => {
 
     const shortest = Math.min(...routes.map((r) => r.length));
     const safest = [...routes].sort((a, b) => a.hazards.length - b.hazards.length || a.length - b.length)[0];
+    const first = routes.find((r) => r.length <= shortest + 1);
     for (const r of routes) {
-      const isShortest = r.length <= shortest + 1;
+      // Only one route is called the shortest, even if two tie.
+      const isShortest = r === (safest.length <= shortest + 1 ? safest : first);
       r.label = isShortest && r === safest ? 'Shortest and safest'
         : isShortest ? 'Shortest' : r === safest ? 'Safest' : 'Alternative';
     }

@@ -12,6 +12,11 @@
   <header class="hud">
     <h1>✉ Village Messenger</h1>
     <p id="place">Village Square</p>
+    <p id="level-line"><span id="level-name"></span> <a id="level-link"></a></p>
+    <div id="coach" role="status" hidden>
+      <b id="coach-step"></b>
+      <span id="coach-text"></span>
+    </div>
     <div class="mail-counts">
       <span>✉ Letters in bag: <b id="bag-count">0</b></span>
       <span>Deliveries remaining: <b id="remaining-count">0</b></span>
@@ -37,6 +42,7 @@
       <p id="end-summary"></p>
       <p id="end-score"></p>
       <p id="end-performance"></p>
+      <button id="next-level" type="button" hidden>Start Level 2</button>
       <button id="play-again" type="button">Play again</button>
     </div>
   </div>
@@ -81,6 +87,7 @@
   <script src="js/timer.js"></script>
   <script src="js/mail.js"></script>
   <script src="js/guide.js"></script>
+  <script src="js/tutorial.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

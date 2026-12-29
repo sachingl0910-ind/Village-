@@ -269,13 +269,17 @@ VM.createMail = (player, map, timer) => {
       + (won ? ' with ' + Math.ceil(timer.remaining()) + ' seconds to spare.' : '.');
     $('end-score').textContent = 'Score: ' + score;
     $('end-performance').textContent = performanceText();
+    const passed = won && W.level === 1;
+    if (passed) $('end-title').textContent = '★ Level 1 complete!';
+    $('next-level').hidden = !passed;
     $('end-screen').hidden = false;
-    $('play-again').focus();
+    $(passed ? 'next-level' : 'play-again').focus();
     refresh();
   }
 
   timer.onExpire(() => finish(false));
   $('play-again').addEventListener('click', () => window.location.reload());
+  $('next-level').addEventListener('click', () => { window.location.search = '?level=2'; });
 
   const reached = (v) => near(v.x, v.y) || near(...door(v.place));
 
@@ -354,5 +358,6 @@ VM.createMail = (player, map, timer) => {
   const next = () => ({ letter: target, route: chosen });
 
   refresh();
-  return { update, draw, isOver: () => over, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
+  const progress = () => ({ collected, over, done: results.length });
+  return { update, draw, progress, isOver: () => over, isPending, showOnMap, next, mapRoutes, onMapOpen, chosenRoute: () => chosen };
 };

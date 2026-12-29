@@ -2,104 +2,159 @@
 window.VM = window.VM || {};
 
 VM.World = (() => {
-  const width = 2400;
-  const height = 1800;
+  // Level 1 is the tutorial; add ?level=2 to the address for the full village.
+  const levelId = /[?&]level=2\b/.test((window.location && window.location.search) || '') ? 2 : 1;
 
-  const square = { x: 1200, y: 900, r: 150 };
-  const pond = { x: 2030, y: 1545, rx: 150, ry: 95 };
-  // The playable area. The forest outside it is scenery only.
-  const bounds = { left: 150, top: 160, right: 2250, bottom: 1690 };
-  const field = { x: 200, y: 1450, w: 380, h: 200 };
-
-  // The street grid: three roads across and three down, so there is always another way round.
   const road = (name, width, ...points) => ({ name, width, points });
-  const roads = [
-    road('North Road', 90, [250, 420], [2150, 420]),
-    road('Market Road', 110, [-60, 900], [2460, 900]),
-    road('South Road', 90, [250, 1360], [2150, 1360]),
-    road('West Lane', 90, [420, 420], [420, 1360]),
-    road('Chapel Lane', 100, [1200, -60], [1200, 1860]),
-    road('East Lane', 90, [1980, 420], [1980, 1360]),
-  ];
-
-  // Delivery destinations have an id, a name and their own roof colour. The rest are cottages.
+  const lane = (name, ...points) => ({ name, width: 46, points });
   // x/y is the top-left of the whole drawing (roof included). The door is bottom-centre.
+  // Delivery destinations have an id, a name and their own roof colour. The rest are cottages.
   const house = (x, y, w, h, wall, roof, extra) => ({ x, y, w, h, wall, roof, ...extra });
   const place = (id, name, type) => ({ id, name, type, sign: name.toUpperCase() });
-  const houses = [
-    // North row
-    house(230, 175, 180, 185, '#f6efe0', '#8b8f99', place(8, 'Windmill', 'mill')),
-    house(620, 185, 190, 170, '#f6d9c4', '#8d7a62'),
-    house(940, 175, 200, 185, '#f4f1ea', '#5d6b8a', place(3, 'Chapel', 'chapel')),
-    house(1350, 175, 240, 180, '#f8ecc4', '#d98a1f', place(6, 'School')),
-    house(1740, 185, 180, 170, '#dbe8cf', '#8d7a62'),
-    // Above Market Road
-    house(175, 640, 180, 170, '#e8d5ee', '#8d7a62'),
-    house(520, 615, 200, 190, '#f3dfb6', '#c2452d', place(2, 'Bakery')),
-    house(805, 610, 210, 195, '#e9eef2', '#2f68b0', place(1, 'Post Office')),
-    house(1395, 605, 230, 200, '#efe3c8', '#8a3f7d', place(4, 'Inn')),
-    house(1710, 630, 185, 175, '#e9eef2', '#8d7a62'),
-    house(2045, 635, 175, 170, '#f4d0c8', '#8d7a62'),
-    // Above South Road
-    house(175, 1085, 190, 185, '#f6e3b4', '#a8791c', place(9, 'Farmhouse')),
-    house(540, 1095, 190, 175, '#dbe8cf', '#8d7a62'),
-    house(830, 1085, 210, 185, '#eef6e8', '#3d8a52', place(7, 'Healer')),
-    house(1390, 1085, 215, 185, '#d9d3cc', '#41414c', place(5, 'Smithy')),
-    house(1710, 1095, 180, 175, '#f8ecc4', '#8d7a62'),
-    house(2045, 1095, 175, 175, '#d8eef2', '#1f8c8c', place(10, "Fisher's Hut")),
-  ];
+  const hazard = (type, name, x, y, r, warning) => ({ type, name, x, y, r, warning });
+  const spots = (list) => list.map(([x, y]) => ({ x, y }));
+
+  // ---------- Level 1: a small village for learning the job ----------
+  const tutorialVillage = () => ({
+    seconds: 90,
+    width: 1500,
+    height: 1200,
+    bounds: { left: 150, top: 160, right: 1350, bottom: 1090 },
+    square: { x: 750, y: 700, r: 130 },
+    pond: { x: 1100, y: 950, rx: 130, ry: 80 },
+    field: { x: 200, y: 820, w: 300, h: 200 },
+    spawn: { x: 750, y: 820 },
+    roads: [
+      road('North Lane', 90, [420, 420], [1110, 420]),
+      road('Market Road', 100, [250, 700], [1250, 700]),
+      road('West Lane', 90, [420, 420], [420, 700]),
+      road('Post Walk', 90, [750, 420], [750, 940]),
+      road('East Lane', 90, [1110, 420], [1110, 700]),
+    ],
+      houses: [
+      house(470, 450, 200, 185, '#e9eef2', '#2f68b0', place(1, 'Post Office')),
+      house(190, 455, 175, 180, '#f3dfb6', '#c2452d', place(2, 'Bakery')),
+      house(860, 450, 190, 185, '#efe3c8', '#8a3f7d', place(3, 'Inn')),
+      house(800, 175, 220, 185, '#f8ecc4', '#d98a1f', place(4, 'School')),
+      house(470, 180, 190, 180, '#dbe8cf', '#8d7a62'),
+    ],
+    lanes: [],
+    fountain: { x: 750, y: 700, r: 52 },
+    well: { x: 640, y: 890 },
+    lamps: spots([[590, 775], [910, 775], [1045, 775], [340, 775]]),
+    benches: spots([[645, 790], [855, 790]]),
+    mailboxes: [],
+    mailPoint: { x: 690, y: 605 },
+    villagers: [
+      [2, 'Marta', ['#e9855b', '#7a4a2a', '#ffffff'], 'The flour cart arrives on Monday.', 'Monday! I will warm up the ovens.'],
+      [3, 'Rosa', ['#b4548f', '#3a2418', null], 'Please save two rooms for Friday.', 'Two rooms, with fresh sheets. Done!'],
+      [4, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.'],
+    ],
+    hazards: [hazard('mud', 'mud', 750, 545, 47, 'Deep mud! It slows you down and costs safety points.')],
+    labels: [['North Lane', 600, 420], ['Market Road', 320, 700], ['West Lane', 420, 560, true], ['Post Walk', 750, 870, true], ['East Lane', 1110, 560, true]],
+  });
+
+  // ---------- Level 2: the full village ----------
+  const bigVillage = () => ({
+    seconds: 120,
+    width: 2400,
+    height: 1800,
+    bounds: { left: 150, top: 160, right: 2250, bottom: 1690 },
+    square: { x: 1200, y: 900, r: 150 },
+    pond: { x: 2030, y: 1545, rx: 150, ry: 95 },
+    field: { x: 200, y: 1450, w: 380, h: 200 },
+    spawn: { x: 1200, y: 1010 },
+    // Three roads across and three down, so there is always another way round.
+    roads: [
+      road('North Road', 90, [250, 420], [2150, 420]),
+      road('Market Road', 110, [-60, 900], [2460, 900]),
+      road('South Road', 90, [250, 1360], [2150, 1360]),
+      road('West Lane', 90, [420, 420], [420, 1360]),
+      road('Chapel Lane', 100, [1200, -60], [1200, 1860]),
+      road('East Lane', 90, [1980, 420], [1980, 1360]),
+    ],
+      houses: [
+      // North row
+      house(230, 175, 180, 185, '#f6efe0', '#8b8f99', place(8, 'Windmill', 'mill')),
+      house(620, 185, 190, 170, '#f6d9c4', '#8d7a62'),
+      house(940, 175, 200, 185, '#f4f1ea', '#5d6b8a', place(3, 'Chapel', 'chapel')),
+      house(1350, 175, 240, 180, '#f8ecc4', '#d98a1f', place(6, 'School')),
+      house(1740, 185, 180, 170, '#dbe8cf', '#8d7a62'),
+      // Above Market Road
+      house(175, 640, 180, 170, '#e8d5ee', '#8d7a62'),
+      house(520, 615, 200, 190, '#f3dfb6', '#c2452d', place(2, 'Bakery')),
+      house(805, 610, 210, 195, '#e9eef2', '#2f68b0', place(1, 'Post Office')),
+      house(1395, 605, 230, 200, '#efe3c8', '#8a3f7d', place(4, 'Inn')),
+      house(1710, 630, 185, 175, '#e9eef2', '#8d7a62'),
+      house(2045, 635, 175, 170, '#f4d0c8', '#8d7a62'),
+      // Above South Road
+      house(175, 1085, 190, 185, '#f6e3b4', '#a8791c', place(9, 'Farmhouse')),
+      house(540, 1095, 190, 175, '#dbe8cf', '#8d7a62'),
+      house(830, 1085, 210, 185, '#eef6e8', '#3d8a52', place(7, 'Healer')),
+      house(1390, 1085, 215, 185, '#d9d3cc', '#41414c', place(5, 'Smithy')),
+      house(1710, 1095, 180, 175, '#f8ecc4', '#8d7a62'),
+      house(2045, 1095, 175, 175, '#d8eef2', '#1f8c8c', place(10, "Fisher's Hut")),
+    ],
+    // Shortcuts between the roads and an orchard loop.
+    lanes: [
+      lane("Baker's Walk", [765, 420], [765, 1360]),
+      lane('Inn Walk', [1660, 420], [1660, 1360]),
+      lane('Orchard Path', [765, 1360], [765, 1560], [1660, 1560], [1660, 1360]),
+      lane('Farm Gate', [360, 1360], [360, 1450]),
+      lane('Pond Steps', [1980, 1360], [1980, 1465]),
+    ],
+    fountain: { x: 1200, y: 900, r: 52 },
+    well: { x: 620, y: 1035 },
+    lamps: spots([[1065, 825], [1335, 825], [1065, 1000], [1335, 1000], [485, 485], [1915, 485], [485, 1295], [1915, 1295]]),
+    benches: spots([[1105, 775], [1295, 775], [1845, 1500]]),
+    mailboxes: spots([[1140, 1130]]),
+    mailPoint: { x: 975, y: 832 },
+    // Looks are [shirt, hair, hat or null].
+    villagers: [
+      [2, 'Marta', ['#e9855b', '#7a4a2a', '#ffffff'], 'The flour cart arrives on Monday.', 'Monday! I will warm up the ovens.'],
+      [3, 'Brother Aldo', ['#7a5a48', '#b9b2a6', null], 'The new bell rope is ready.', 'At last, the bell can ring again.'],
+      [4, 'Rosa', ['#b4548f', '#3a2418', null], 'Please save two rooms for Friday.', 'Two rooms, with fresh sheets. Done!'],
+      [5, 'Bram', ['#5f6472', '#2b2b2b', '#8a5a32'], 'Four horseshoes needed by noon.', 'By noon? I had better light the forge.'],
+      [6, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.'],
+      [7, 'Sage', ['#6fa352', '#e8d9a0', '#8d6bb0'], 'Could you spare some mint tea?', 'Of course. I picked it this morning.'],
+      [8, 'Old Piet', ['#8b8f99', '#e8e8e8', '#4a5a78'], 'Strong winds are due this week.', 'Good! The sails will turn all week.'],
+      [9, 'Hattie Hollin', ['#d1a13b', '#8a4b24', '#e6cf7a'], 'Your seed order is in.', 'Just in time for planting.'],
+      [10, 'Finn', ['#2f8f9e', '#5a3a22', '#e8b23c'], 'The inn would like six trout.', 'Six trout! Off to the pond I go.'],
+    ],
+    hazards: [
+      hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! Safety bonus reduced.'),
+      hazard('cart', 'broken cart', 1200, 640, 52, 'You squeeze past a broken cart. Safety bonus reduced.'),
+      hazard('mud', 'mud', 900, 420, 47, 'Deep mud! Safety bonus reduced.'),
+      hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! Safety bonus reduced.'),
+      hazard('mud', 'mud', 765, 1150, 28, 'Deep mud! Safety bonus reduced.'),
+      hazard('cart', 'broken cart', 1980, 660, 47, 'You squeeze past a broken cart. Safety bonus reduced.'),
+      hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.'),
+      hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.'),
+    ],
+    labels: [
+      ['North Road', 1010, 420], ['Market Road', 600, 900], ['South Road', 1420, 1360],
+      ['West Lane', 420, 535, true], ['Chapel Lane', 1200, 570, true], ['East Lane', 1980, 1060, true],
+      ["Baker's Walk", 765, 1040, true], ['Inn Walk', 1660, 1040, true], ['Orchard Path', 970, 1560],
+    ],
+  });
+
+  const layout = levelId === 2 ? bigVillage() : tutorialVillage();
+  const { width, height, square, pond, field, bounds, roads, houses, fountain, well, lamps, benches, mailboxes, mailPoint, hazards } = layout;
   const destinations = houses.filter((h) => h.id).sort((a, b) => a.id - b.id);
 
-  // Narrow lanes: two shortcuts between the roads, an orchard loop, and the door steps.
-  const lane = (name, ...points) => ({ name, width: 46, points });
-  const doorRoad = (h) => (h.y + h.h < 420 ? 420 : h.y + h.h < 900 ? 900 : 1360);
+  // Footpaths: the level's own lanes, then a doorstep path from each house to the road below it.
+  const streetsAcross = roads.filter((r) => r.points[0][1] === r.points[1][1]).map((r) => r.points[0][1]);
+  const doorRoad = (h) => Math.min(...streetsAcross.filter((y) => y > h.y + h.h));
   const paths = [
-    lane("Baker's Walk", [765, 420], [765, 1360]),
-    lane('Inn Walk', [1660, 420], [1660, 1360]),
-    lane('Orchard Path', [765, 1360], [765, 1560], [1660, 1560], [1660, 1360]),
-    lane('Farm Gate', [360, 1360], [360, 1450]),
-    lane('Pond Steps', [1980, 1360], [1980, 1465]),
+    ...layout.lanes,
     ...houses.map((h) => lane(null, [h.x + h.w / 2, h.y + h.h - 10], [h.x + h.w / 2, doorRoad(h)])),
   ];
 
-  const fountain = { x: 1200, y: 900, r: 52 };
-  const well = { x: 620, y: 1035 };
-  const lamps = [[1065, 825], [1335, 825], [1065, 1000], [1335, 1000], [485, 485], [1915, 485], [485, 1295], [1915, 1295]]
-    .map(([x, y]) => ({ x, y }));
-  const benches = [[1105, 775], [1295, 775], [1845, 1500]].map(([x, y]) => ({ x, y }));
-  const mailboxes = [[1140, 1130]].map(([x, y]) => ({ x, y }));
-
-  const mailPoint = { x: 975, y: 832 }; // letter collection, outside the Post Office
-
   // One villager beside each delivery door (the Post Office, id 1, is where mail starts).
-  // Looks are [shirt, hair, hat or null].
-  const villagers = [
-    [2, 'Marta', ['#e9855b', '#7a4a2a', '#ffffff'], 'The flour cart arrives on Monday.', 'Monday! I will warm up the ovens.'],
-    [3, 'Brother Aldo', ['#7a5a48', '#b9b2a6', null], 'The new bell rope is ready.', 'At last, the bell can ring again.'],
-    [4, 'Rosa', ['#b4548f', '#3a2418', null], 'Please save two rooms for Friday.', 'Two rooms, with fresh sheets. Done!'],
-    [5, 'Bram', ['#5f6472', '#2b2b2b', '#8a5a32'], 'Four horseshoes needed by noon.', 'By noon? I had better light the forge.'],
-    [6, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.'],
-    [7, 'Sage', ['#6fa352', '#e8d9a0', '#8d6bb0'], 'Could you spare some mint tea?', 'Of course. I picked it this morning.'],
-    [8, 'Old Piet', ['#8b8f99', '#e8e8e8', '#4a5a78'], 'Strong winds are due this week.', 'Good! The sails will turn all week.'],
-    [9, 'Hattie Hollin', ['#d1a13b', '#8a4b24', '#e6cf7a'], 'Your seed order is in.', 'Just in time for planting.'],
-    [10, 'Finn', ['#2f8f9e', '#5a3a22', '#e8b23c'], 'The inn would like six trout.', 'Six trout! Off to the pond I go.'],
-  ].map(([id, name, [shirt, hair, hat], message, thanks]) => {
+  const villagers = layout.villagers.map(([id, name, [shirt, hair, hat], message, thanks]) => {
     const place = destinations.find((d) => d.id === id);
     return { id, name, shirt, hair, hat, message, thanks, place, x: place.x + place.w / 2 + 46, y: place.y + place.h + 12 };
   });
-
-  // Trouble on the roads: each covers the width of its street, slows you and costs points.
-  const hazard = (type, name, x, y, r, warning) => ({ type, name, x, y, r, warning });
-  const hazards = [
-    hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! Safety bonus reduced.'),
-    hazard('cart', 'broken cart', 1200, 640, 52, 'You squeeze past a broken cart. Safety bonus reduced.'),
-    hazard('mud', 'mud', 900, 420, 47, 'Deep mud! Safety bonus reduced.'),
-    hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! Safety bonus reduced.'),
-    hazard('mud', 'mud', 765, 1150, 28, 'Deep mud! Safety bonus reduced.'),
-    hazard('cart', 'broken cart', 1980, 660, 47, 'You squeeze past a broken cart. Safety bonus reduced.'),
-    hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.'),
-    hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.'),
-  ];
 
   // Fence around the farm field, with a gate gap on the top edge.
   const fences = [
@@ -194,9 +249,10 @@ VM.World = (() => {
     return list;
   }
   const flowerColors = ['#ffffff', '#ffd84d', '#ff8fb1', '#b79cff', '#ff6b5e'];
-  const flowers = scatter(260, 8, (x, y) => ({ x, y, color: flowerColors[(random() * flowerColors.length) | 0] }));
-  const tufts = scatter(700, 4, (x, y) => ({ x, y }));
-  const bushes = scatter(70, 26, (x, y) => ({ x, y, size: 0.7 + random() * 0.6 }));
+  const amount = (width * height) / (2400 * 1800); // fewer decorations on a small map
+  const flowers = scatter(260 * amount, 8, (x, y) => ({ x, y, color: flowerColors[(random() * flowerColors.length) | 0] }));
+  const tufts = scatter(700 * amount, 4, (x, y) => ({ x, y }));
+  const bushes = scatter(70 * amount, 26, (x, y) => ({ x, y, size: 0.7 + random() * 0.6 }));
 
   // Solid shapes, fitted to what is drawn: rectangles, circles and ellipses.
   const box = (left, top, right, bottom) => ({ type: 'box', left, top, right, bottom });
@@ -279,7 +335,7 @@ VM.World = (() => {
   return {
     width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
-    spawn: { x: 1200, y: 1010 },
+    spawn: layout.spawn, level: levelId, seconds: layout.seconds, labels: layout.labels,
     makeRandom, isBlocked, resolve, placeName,
   };
 })();

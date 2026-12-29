@@ -50,11 +50,7 @@ VM.createMap = (player) => {
       c.fillStyle = '#4a2f1b';
       c.font = 'bold ' + 11 * unit + 'px "Trebuchet MS", sans-serif';
       // Each road name sits on a clear stretch of its road.
-      for (const [name, x, y, turned] of [
-        ['North Road', 1010, 420], ['Market Road', 600, 900], ['South Road', 1420, 1360],
-        ['West Lane', 420, 535, true], ['Chapel Lane', 1200, 570, true], ['East Lane', 1980, 1060, true],
-        ["Baker's Walk", 765, 1040, true], ['Inn Walk', 1660, 1040, true], ['Orchard Path', 970, 1560],
-      ]) {
+      for (const [name, x, y, turned] of W.labels) {
         c.save();
         c.translate(x, y);
         if (turned) c.rotate(-Math.PI / 2);

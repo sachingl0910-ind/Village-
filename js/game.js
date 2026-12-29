@@ -13,10 +13,11 @@
   const player = new VM.Player(World.spawn.x, World.spawn.y);
   const map = VM.createMap(player);
   const idle = { x: 0, y: 0, run: false };
-  const timer = VM.createTimer(120); // seconds to deliver everything
+  const timer = VM.createTimer(World.seconds);
   const mail = VM.createMail(player, map, timer);
   map.onOpen(mail.onMapOpen);
   const guide = VM.createGuide(player, mail);
+  const tutorial = VM.createTutorial(player, mail);
 
   const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
   const camera = { x: player.x, y: player.y };
@@ -103,6 +104,7 @@
     updateCamera(dt);
     render(now / 1000);
     mail.update();
+    tutorial.update();
     map.draw(mail.mapRoutes(), mail.showOnMap);
 
     const name = World.placeName(player.x, player.y);
