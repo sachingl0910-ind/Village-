@@ -8,6 +8,8 @@ VM.Player = class {
     this.radius = 12;
     this.speed = 170; // world units per second
     this.drag = 1; // below 1 while wading through a hazard
+    this.bumps = 0; // collisions with solid things
+    this.contact = 0; // time before touching something counts as a new bump
     this.facing = 'down';
     this.walk = 0; // position in the step cycle
     this.stride = 0; // 0 = standing, 1 = full step
@@ -31,10 +33,20 @@ VM.Player = class {
     // Small sub-steps stop the player passing through thin things. Overlaps are pushed
     // back out, which slides them along walls and around corners and tree trunks.
     const steps = Math.max(1, Math.ceil((Math.hypot(this.vx, this.vy) * dt) / 2));
+    let hit = false;
     for (let i = 0; i < steps; i++) {
-      const free = VM.World.resolve(this.x + (this.vx * dt) / steps, this.y + (this.vy * dt) / steps, this.radius);
+      const wantX = this.x + (this.vx * dt) / steps;
+      const wantY = this.y + (this.vy * dt) / steps;
+      const free = VM.World.resolve(wantX, wantY, this.radius);
+      // Only running into something counts. A light brush barely moves the player back.
+      if (!free || Math.hypot(free.x - wantX, free.y - wantY) > (70 * dt) / steps) hit = true;
       if (free) ({ x: this.x, y: this.y } = free);
     }
+    // Leaning on a wall is one bump, not one per frame.
+    if (hit) {
+      if (this.contact <= 0) this.bumps++;
+      this.contact = 0.5;
+    } else this.contact -= dt;
 
     if (input.x || input.y) {
       // The small bias stops the facing from flickering on diagonals.

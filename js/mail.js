@@ -9,6 +9,10 @@ VM.createMail = (player, map, timer) => {
   const SHORT_MAX = 60; // extra for a short trip
   const SAFE_MAX = 60; // extra for a safe trip
   const HAZARD_COST = 30;
+  const CHOICE_MAX = 40; // extra for picking an efficient route
+  const QUICK = 80; // fast delivery with no collisions
+  const STEADY = 40; // slightly slower, still with no collisions
+  const MOST = BASE + SHORT_MAX + SAFE_MAX + CHOICE_MAX + QUICK; // best possible delivery
   const COLORS = ['#1f6feb', '#e8590c', '#8a2be2'];
   const $ = (id) => document.getElementById(id);
 
@@ -25,6 +29,7 @@ VM.createMail = (player, map, timer) => {
   // A trip runs from the last pickup or delivery. Re-planning does not reset it.
   let trip = null;
   let last = [player.x, player.y];
+  const results = []; // one entry per delivery, for the performance summary
   let noteShownAt = null;
   let toastTimer = 0;
   let cardTimer = 0;
@@ -44,7 +49,17 @@ VM.createMail = (player, map, timer) => {
   }
 
   const paces = (length) => Math.round(length / 20);
-  const startTrip = () => { trip = { from: [player.x, player.y], walked: 0, hit: new Set() }; };
+  // `choice` remembers the first route picked for each recipient, so re-planning
+  // next to the door cannot earn a better mark.
+  const startTrip = () => {
+    trip = { from: [player.x, player.y], walked: 0, hit: new Set(), choice: {}, left: timer.remaining(), bumps: player.bumps };
+  };
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const rating = (points) => Math.max(1, Math.round((points / MOST) * 5));
+  const taken = () => trip.left - timer.remaining(); // seconds on this trip, map time excluded
+  const bumped = () => player.bumps - trip.bumps;
+  // Time limits for the speed bonus, from the shortest way to the door.
+  const limits = (best) => ({ quick: best / 210 + 1, steady: best / 150 + 2 });
   const door = (place) => [place.x + place.w / 2, place.y + place.h + 20];
 
   function element(tag, text, className) {
@@ -61,6 +76,7 @@ VM.createMail = (player, map, timer) => {
     $('bag-count').textContent = collected ? waiting.length : 0;
     $('remaining-count').textContent = waiting.length + ' of ' + letters.length;
     $('score').textContent = score;
+    showPerformance();
     $('route-status').textContent = !collected ? 'Collect the mail at the Post Office.'
       : !waiting.length ? 'Round complete!'
       : over ? 'Out of time.'
@@ -125,6 +141,12 @@ VM.createMail = (player, map, timer) => {
 
   function follow(route) {
     chosen = route;
+    const cost = (r) => r.length + r.hazards.length * 300;
+    const efficiency = cost(route) / Math.min(...options.map(cost)) - 1;
+    trip.choice[target.place.id] ??= Math.round(CHOICE_MAX * Math.max(0, 1 - 3 * efficiency));
+    // Speed limits are fixed by the first route planned for this recipient.
+    trip.par ??= {};
+    trip.par[target.place.id] ??= limits(Math.min(...Routes.plan(trip.from, door(target.place)).map((r) => r.length)));
     map.toggle(false);
     refresh();
     say('Route set. Follow the dotted line to ' + target.to + '.');
@@ -178,17 +200,24 @@ VM.createMail = (player, map, timer) => {
 
   function deliver(letter) {
     const bonus = score_(trip, letter.place);
-    const points = BASE + bonus.short + bonus.safe;
+    const par = trip.par[letter.place.id];
+    const clean = !bumped() && !trip.hit.size;
+    const speed = !clean ? 0 : taken() <= par.quick ? QUICK : taken() <= par.steady ? STEADY : 0;
+    const choice = trip.choice[letter.place.id];
+    const points = BASE + bonus.short + bonus.safe + choice + speed;
+    results.push({ points, clean, quick: speed === QUICK });
     score += points;
     letter.delivered = true;
     const done = letters.filter((l) => l.delivered).length;
     const all = done === letters.length;
     $('confirm-title').textContent = all ? '★ All messages delivered!' : '✓ Message delivered! +' + points;
     $('confirm-who').textContent = letter.to + ': “' + letter.villager.thanks + '”';
-    $('confirm-reply').textContent = 'Delivery ' + BASE + ' · Short route +' + bonus.short + ' · Safe route +' + bonus.safe;
+    $('confirm-reply').textContent = 'Delivery ' + BASE + ' · Route choice +' + choice + ' · Short +' + bonus.short
+      + ' · Safe +' + bonus.safe + ' · ' + (speed ? (speed === QUICK ? 'Quick and clean +' : 'Clean +') + speed
+        : clean ? 'Too slow for a speed bonus' : 'No speed bonus after a collision');
     $('confirm-progress').textContent = all
-      ? 'Final score ' + score + ' of ' + letters.length * (BASE + SHORT_MAX + SAFE_MAX)
-      : done + ' of ' + letters.length + ' delivered · Press P to plan the next';
+      ? stars(rating(points)) + ' · Final score ' + score + ' of ' + letters.length * MOST
+      : stars(rating(points)) + ' · ' + done + ' of ' + letters.length + ' delivered · Press P for the next';
     toast.hidden = true;
     card.hidden = false;
     clearTimeout(cardTimer);
@@ -198,6 +227,32 @@ VM.createMail = (player, map, timer) => {
     startTrip();
     refresh();
     if (all) finish(true);
+  }
+
+  function performanceText() {
+    if (!results.length) return 'No deliveries yet.';
+    const average = Math.round(results.reduce((sum, r) => sum + rating(r.points), 0) / results.length);
+    return stars(average) + ' · Clean ' + results.filter((r) => r.clean).length
+      + ' · Quick ' + results.filter((r) => r.quick).length;
+  }
+
+  // Live HUD lines: how this trip is going, and the record so far.
+  function showPerformance() {
+    let live = '';
+    if (chosen && !over) {
+      const par = trip.par[target.place.id];
+      const time = taken();
+      live = bumped() || trip.hit.size
+        ? 'Collisions: ' + (bumped() + trip.hit.size) + ' · speed bonus lost'
+        : time <= par.quick ? 'Quick bonus +' + QUICK + ': ' + Math.ceil(par.quick - time) + 's'
+        : time <= par.steady ? 'Clean bonus +' + STEADY + ': ' + Math.ceil(par.steady - time) + 's'
+        : 'Speed bonus time is up';
+    }
+    const last = results[results.length - 1];
+    const record = last ? performanceText() + ' · Last +' + last.points : '';
+    for (const [id, text] of [['trip-status', live], ['performance', record]]) {
+      if ($(id).textContent !== text) $(id).textContent = text;
+    }
   }
 
   // Ends the round, either with every letter delivered or with the clock at zero.
@@ -213,6 +268,7 @@ VM.createMail = (player, map, timer) => {
     $('end-summary').textContent = done + ' of ' + letters.length + ' messages delivered'
       + (won ? ' with ' + Math.ceil(timer.remaining()) + ' seconds to spare.' : '.');
     $('end-score').textContent = 'Score: ' + score;
+    $('end-performance').textContent = performanceText();
     $('end-screen').hidden = false;
     $('play-again').focus();
     refresh();
@@ -251,6 +307,7 @@ VM.createMail = (player, map, timer) => {
       }
     }
     if (!map.isOpen()) checkArrival();
+    if (!over) showPerformance();
 
     const planning = collected && letters.some((l) => !l.delivered);
     const text = canCollect() ? 'Collect letters (E)' : planning && !chosen ? 'Plan route (P)' : '';

@@ -193,6 +193,8 @@ button { font: inherit; color: #4a2f1b; cursor: pointer; }
 .map-side { width: 240px; flex: none; }
 #legend[hidden] { display: none; }
 #route-status { font-weight: bold; }
+#trip-status { color: #2f7343; font-weight: bold; }
+#trip-status:empty, #performance:empty { display: none; }
 .choice { display: block; width: 100%; margin-bottom: 6px; padding: 7px 10px; text-align: left; font-size: 13px; background: #fff; border: 2px solid #8a5a32; border-radius: 10px; }
 .choice:hover, .choice:focus-visible { background: #ffeeb0; }
 .choice.route { border-left-width: 10px; }
