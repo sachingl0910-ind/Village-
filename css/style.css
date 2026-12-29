@@ -56,3 +56,55 @@ html, body {
   .hint.keys  { display: none; }
   .hint.touch { display: block; }
 }
+
+/* ---------- Minimap and full map ---------- */
+button { font: inherit; color: #4a2f1b; cursor: pointer; }
+
+#minimap-button, .map-card {
+  background: #fff4d6;
+  border: 2px solid #8a5a32;
+  border-radius: 12px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+
+#minimap-button {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  padding: 5px;
+  font-size: 12px;
+}
+
+#minimap { display: block; width: clamp(110px, 24vmin, 220px); border-radius: 6px; }
+
+#map-screen {
+  z-index: 1; /* above the HUD and hints */
+  position: fixed;
+  inset: 0;
+  display: flex;
+  padding: 12px;
+  background: rgba(30, 45, 20, 0.6);
+}
+#map-screen[hidden] { display: none; }
+
+.map-card {
+  display: flex;
+  gap: 16px;
+  margin: auto;
+  padding: 12px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+
+#bigmap { display: block; flex: none; border-radius: 8px; }
+.map-side h2 { font-size: 16px; margin-bottom: 8px; }
+#legend { list-style: none; font-size: 14px; }
+#legend li { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+#legend b { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; line-height: 22px; text-align: center; }
+#map-close { margin-top: 8px; padding: 6px 14px; border: 2px solid #8a5a32; border-radius: 16px; background: #fff; }
+
+@media (orientation: portrait) {
+  .map-card { flex-direction: column; align-items: center; }
+  #legend { columns: 2; column-gap: 20px; }
+}

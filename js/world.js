@@ -5,53 +5,69 @@ VM.World = (() => {
   const width = 2400;
   const height = 1800;
 
-  const square = { x: 1200, y: 900, r: 190 };
-  const pond = { x: 2050, y: 1440, rx: 170, ry: 110 };
+  const square = { x: 1200, y: 900, r: 150 };
+  const pond = { x: 2030, y: 1545, rx: 150, ry: 95 };
   // The playable area. The forest outside it is scenery only.
   const bounds = { left: 150, top: 160, right: 2250, bottom: 1690 };
-  const field = { x: 180, y: 1410, w: 380, h: 240 };
+  const field = { x: 200, y: 1450, w: 380, h: 200 };
 
+  // The street grid: three roads across and three down, so there is always another way round.
+  const road = (name, width, ...points) => ({ name, width, points });
   const roads = [
-    { width: 110, points: [[-60, 900], [2460, 900]] },
-    { width: 100, points: [[1200, -60], [1200, 1860]] },
+    road('North Road', 90, [250, 420], [2150, 420]),
+    road('Market Road', 110, [-60, 900], [2460, 900]),
+    road('South Road', 90, [250, 1360], [2150, 1360]),
+    road('West Lane', 90, [420, 420], [420, 1360]),
+    road('Chapel Lane', 100, [1200, -60], [1200, 1860]),
+    road('East Lane', 90, [1980, 420], [1980, 1360]),
   ];
 
+  // Delivery destinations have an id, a name and their own roof colour. The rest are cottages.
   // x/y is the top-left of the whole drawing (roof included). The door is bottom-centre.
+  const house = (x, y, w, h, wall, roof, extra) => ({ x, y, w, h, wall, roof, ...extra });
+  const place = (id, name, type) => ({ id, name, type, sign: name.toUpperCase() });
   const houses = [
-    { x: 260, y: 520, w: 220, h: 190, wall: '#f3dfb6', roof: '#b4533c', sign: 'BAKERY' },
-    { x: 620, y: 480, w: 200, h: 180, wall: '#e9eef2', roof: '#3f6f9e', sign: 'POST' },
-    { x: 880, y: 240, w: 190, h: 170, wall: '#f6d9c4', roof: '#6d8f4e' },
-    { x: 1380, y: 500, w: 230, h: 200, wall: '#efe3c8', roof: '#8a4f7d', sign: 'INN' },
-    { x: 1780, y: 460, w: 200, h: 180, wall: '#dbe8cf', roof: '#a9713b' },
-    { x: 1450, y: 190, w: 190, h: 170, wall: '#f8ecc4', roof: '#b4533c' },
-    { x: 380, y: 1040, w: 210, h: 180, wall: '#e8d5ee', roof: '#57658f' },
-    { x: 800, y: 1100, w: 200, h: 190, wall: '#f3dfb6', roof: '#3f7f78' },
-    { x: 1440, y: 1070, w: 220, h: 190, wall: '#f4d0c8', roof: '#8d5a36', sign: 'SMITHY' },
-    { x: 1840, y: 1050, w: 200, h: 180, wall: '#e9eef2', roof: '#b4533c' },
+    // North row
+    house(230, 175, 180, 185, '#f6efe0', '#8b8f99', place(8, 'Windmill', 'mill')),
+    house(620, 185, 190, 170, '#f6d9c4', '#8d7a62'),
+    house(940, 175, 200, 185, '#f4f1ea', '#5d6b8a', place(3, 'Chapel', 'chapel')),
+    house(1350, 175, 240, 180, '#f8ecc4', '#d98a1f', place(6, 'School')),
+    house(1740, 185, 180, 170, '#dbe8cf', '#8d7a62'),
+    // Above Market Road
+    house(175, 640, 180, 170, '#e8d5ee', '#8d7a62'),
+    house(520, 615, 200, 190, '#f3dfb6', '#c2452d', place(2, 'Bakery')),
+    house(805, 610, 210, 195, '#e9eef2', '#2f68b0', place(1, 'Post Office')),
+    house(1395, 605, 230, 200, '#efe3c8', '#8a3f7d', place(4, 'Inn')),
+    house(1710, 630, 185, 175, '#e9eef2', '#8d7a62'),
+    house(2045, 635, 175, 170, '#f4d0c8', '#8d7a62'),
+    // Above South Road
+    house(175, 1085, 190, 185, '#f6e3b4', '#a8791c', place(9, 'Farmhouse')),
+    house(540, 1095, 190, 175, '#dbe8cf', '#8d7a62'),
+    house(830, 1085, 210, 185, '#eef6e8', '#3d8a52', place(7, 'Healer')),
+    house(1390, 1085, 215, 185, '#d9d3cc', '#41414c', place(5, 'Smithy')),
+    house(1710, 1095, 180, 175, '#f8ecc4', '#8d7a62'),
+    house(2045, 1095, 175, 175, '#d8eef2', '#1f8c8c', place(10, "Fisher's Hut")),
   ];
+  const destinations = houses.filter((h) => h.id).sort((a, b) => a.id - b.id);
 
-  // Footpaths joining each door to a road.
+  // Narrow lanes: two shortcuts between the roads, an orchard loop, and the door steps.
+  const lane = (name, ...points) => ({ name, width: 46, points });
+  const doorRoad = (h) => (h.y + h.h < 420 ? 420 : h.y + h.h < 900 ? 900 : 1360);
   const paths = [
-    [[370, 700], [370, 900]],
-    [[720, 650], [720, 900]],
-    [[975, 400], [975, 465], [1200, 465]],
-    [[1495, 690], [1495, 900]],
-    [[1880, 630], [1880, 900]],
-    [[1545, 350], [1545, 420], [1200, 420]],
-    [[485, 1210], [485, 1255], [640, 1255], [640, 900]],
-    [[900, 1280], [900, 1335], [1200, 1335]],
-    [[1550, 1250], [1550, 1310], [1200, 1310]],
-    [[1940, 1220], [1940, 1265], [1780, 1265], [1780, 900]],
-    [[2090, 900], [2090, 1345]],
-    [[340, 900], [340, 1405]],
-  ].map((points) => ({ width: 46, points }));
+    lane("Baker's Walk", [765, 420], [765, 1360]),
+    lane('Inn Walk', [1660, 420], [1660, 1360]),
+    lane('Orchard Path', [765, 1360], [765, 1560], [1660, 1560], [1660, 1360]),
+    lane('Farm Gate', [360, 1360], [360, 1450]),
+    lane('Pond Steps', [1980, 1360], [1980, 1465]),
+    ...houses.map((h) => lane(null, [h.x + h.w / 2, h.y + h.h - 10], [h.x + h.w / 2, doorRoad(h)])),
+  ];
 
   const fountain = { x: 1200, y: 900, r: 52 };
-  const well = { x: 760, y: 1030 };
-  const lamps = [[1075, 775], [1325, 775], [1075, 1025], [1325, 1025], [560, 830], [1700, 970], [2070, 830]]
+  const well = { x: 620, y: 1035 };
+  const lamps = [[1065, 825], [1335, 825], [1065, 1000], [1335, 1000], [485, 485], [1915, 485], [485, 1295], [1915, 1295]]
     .map(([x, y]) => ({ x, y }));
-  const benches = [[1100, 735], [1300, 735], [1990, 1312]].map(([x, y]) => ({ x, y }));
-  const mailboxes = [[655, 690], [1140, 1130]].map(([x, y]) => ({ x, y }));
+  const benches = [[1105, 775], [1295, 775], [1845, 1500]].map(([x, y]) => ({ x, y }));
+  const mailboxes = [[1035, 825], [1140, 1130]].map(([x, y]) => ({ x, y }));
 
   // Fence around the farm field, with a gate gap on the top edge.
   const fences = [
@@ -177,21 +193,21 @@ VM.World = (() => {
     return solidCircles.some((c) => (x - c.x) ** 2 + (y - c.y) ** 2 < (r + c.r) ** 2);
   }
 
-  const signNames = { BAKERY: 'Bakery', POST: 'Post Office', INN: 'The Sleepy Inn', SMITHY: 'Smithy' };
-
   function placeName(x, y) {
-    const house = houses.find((h) => h.sign && Math.hypot(x - (h.x + h.w / 2), y - (h.y + h.h)) < 110);
-    if (house) return signNames[house.sign];
+    const door = destinations.find((h) => Math.hypot(x - (h.x + h.w / 2), y - (h.y + h.h)) < 100);
+    if (door) return door.id + ' · ' + door.name;
     if (Math.hypot(x - square.x, y - square.y) < square.r + 20) return 'Village Square';
-    if (Math.hypot(x - pond.x, y - pond.y) < 300) return 'Lily Pond';
-    if (x < field.x + field.w + 80 && y > field.y - 80) return 'Meadow Farm';
-    if (Math.abs(y - 900) < 70) return 'Market Road';
-    if (Math.abs(x - 1200) < 70) return 'Chapel Lane';
+    for (const route of [...roads, ...paths]) {
+      if (!route.name) continue;
+      for (let i = 1; i < route.points.length; i++) {
+        if (distToSegment(x, y, route.points[i - 1], route.points[i]) < route.width / 2 + 6) return route.name;
+      }
+    }
     return 'Village Green';
   }
 
   return {
-    width, height, bounds, square, pond, field, roads, paths, houses, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, destinations, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: { x: 1200, y: 1010 },
     makeRandom, isBlocked, placeName,

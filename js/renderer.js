@@ -194,12 +194,55 @@ VM.Renderer = (() => {
     }
 
     if (sign) {
-      rect(c, mid - 36, eave - 3, 72, 21, '#fff1cc', 5);
-      c.fillStyle = '#5c3a2a';
       c.font = 'bold 13px "Trebuchet MS", sans-serif';
+      const boardWidth = c.measureText(sign).width + 18;
+      rect(c, mid - boardWidth / 2, eave - 3, boardWidth, 21, '#fff1cc', 5);
+      c.fillStyle = '#5c3a2a';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(sign, mid, eave + 8);
+    }
+  }
+
+  // Landmarks that make the chapel and windmill recognisable from a distance.
+  function drawLandmark(c, h, time) {
+    const mid = h.x + h.w / 2;
+    if (h.type === 'chapel') {
+      rect(c, mid - 22, h.y - 24, 44, 66, h.wall);
+      ellipse(c, mid, h.y + 6, 11, 11, '#f2c14e');
+      polygon(c, [[mid - 29, h.y - 22], [mid, h.y - 70], [mid + 29, h.y - 22]], h.roof);
+      stroke(c, [[mid, h.y - 90], [mid, h.y - 68]], 4, '#7a5236');
+      stroke(c, [[mid - 8, h.y - 83], [mid + 8, h.y - 83]], 4, '#7a5236');
+    } else if (h.type === 'mill') {
+      const hub = h.y + 18;
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.translate(mid, hub);
+        c.rotate(time * 0.7 + (i * Math.PI) / 2);
+        rect(c, 4, -3, 56, 6, '#7a5236');
+        rect(c, 18, 3, 40, 14, '#fff8e6', 2);
+        c.restore();
+      }
+      ellipse(c, mid, hub, 9, 9, '#5c3a2a');
+    }
+  }
+
+  // Numbered pin over each delivery destination; the number matches the map.
+  function drawMarker(c, x, y, id, color, radius) {
+    polygon(c, [[x - radius * 0.6, y + radius * 0.6], [x + radius * 0.6, y + radius * 0.6], [x, y + radius * 1.6]], '#fff8e6');
+    ellipse(c, x, y, radius + 3, radius + 3, '#fff8e6');
+    ellipse(c, x, y, radius, radius, color);
+    c.fillStyle = '#ffffff';
+    c.font = 'bold ' + Math.round(radius * 1.15) + 'px "Trebuchet MS", sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(id, x, y + 1);
+  }
+
+  function drawMarkers(c, time) {
+    for (const h of W.destinations) {
+      const offset = h.type ? h.w / 2 + 8 : 0; // keep clear of the spire and sails
+      drawMarker(c, h.x + h.w / 2 + offset, h.y - 14 + Math.sin(time * 2.5 + h.id) * 4, h.id, h.roof, 17);
     }
   }
 
@@ -306,7 +349,7 @@ VM.Renderer = (() => {
       items.push({ depth, left, top, right, bottom, draw, hides });
 
     for (const h of W.houses) {
-      add(h.y + h.h, h.x - 20, h.y - 70, h.x + h.w + 50, h.y + h.h + 25, (c, t) => drawHouse(c, h, t));
+      add(h.y + h.h, h.x - 20, h.y - 100, h.x + h.w + 50, h.y + h.h + 25, (c, t) => { drawHouse(c, h, t); drawLandmark(c, h, t); });
     }
     for (const t of W.trees) {
       const s = t.size;
@@ -345,5 +388,5 @@ VM.Renderer = (() => {
     }
   }
 
-  return { buildGround, buildScenery, drawRipples, ellipse, rect, stroke };
+  return { buildGround, buildScenery, drawRipples, drawMarkers, drawMarker, polygon, ellipse, rect, stroke };
 })();

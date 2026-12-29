@@ -14,6 +14,22 @@
     <p id="place">Village Square</p>
   </header>
 
+  <button id="minimap-button" type="button" aria-label="Open village map">
+    <canvas id="minimap"></canvas>
+    <span>Map (M)</span>
+  </button>
+
+  <div id="map-screen" role="dialog" aria-label="Village map" hidden>
+    <div class="map-card">
+      <canvas id="bigmap"></canvas>
+      <div class="map-side">
+        <h2>Delivery destinations</h2>
+        <ol id="legend"></ol>
+        <button id="map-close" type="button">Close (Esc)</button>
+      </div>
+    </div>
+  </div>
+
   <p class="hint keys">Move: WASD or arrow keys &nbsp;·&nbsp; Run: hold Shift</p>
   <p class="hint touch">Drag anywhere to walk &nbsp;·&nbsp; Drag far to run</p>
 
@@ -22,6 +38,7 @@
   <script src="js/renderer.js"></script>
   <script src="js/input.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/map.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

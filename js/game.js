@@ -11,6 +11,8 @@
   const scenery = Renderer.buildScenery();
   const input = VM.createInput(canvas);
   const player = new VM.Player(World.spawn.x, World.spawn.y);
+  const map = VM.createMap(player);
+  const idle = { x: 0, y: 0, run: false };
 
   const view = { width: 0, height: 0, dpr: 1, zoom: 1 };
   const camera = { x: player.x, y: player.y };
@@ -68,6 +70,8 @@
     }
     if (!playerDrawn) player.draw(ctx, time);
 
+    Renderer.drawMarkers(ctx, time); // on top, so trees never hide them
+
     // Screen-space overlay.
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     input.draw(ctx);
@@ -81,9 +85,10 @@
     const dt = clamp((now - last) / 1000, 0, 0.033);
     last = now;
 
-    player.update(dt, input.read());
+    player.update(dt, map.isOpen() ? idle : input.read());
     updateCamera(dt);
     render(now / 1000);
+    map.draw();
 
     const name = World.placeName(player.x, player.y);
     if (name !== place) placeLabel.textContent = place = name;
