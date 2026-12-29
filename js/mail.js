@@ -17,7 +17,11 @@ VM.createMail = (player, map, timer) => {
   const $ = (id) => document.getElementById(id);
 
   // Each villager is waiting for one message.
-  const letters = W.villagers.map((v) => ({ villager: v, place: v.place, to: v.name, text: v.message, delivered: false }));
+  const letters = W.villagers.map((v) => ({ villager: v, place: v.place, to: v.name, text: v.message, stage: v.stage, delivered: false }));
+  const rounds = Math.max(...letters.map((l) => l.stage));
+  // A round unlocks once every letter from the rounds before it has been delivered.
+  const round = () => Math.min(rounds, ...letters.filter((l) => !l.delivered).map((l) => l.stage));
+  const open = (l) => !l.delivered && l.stage <= round();
   let collected = false;
   let score = 0;
   let over = false; // the round has ended, won or lost
@@ -59,7 +63,7 @@ VM.createMail = (player, map, timer) => {
   const taken = () => trip.left - timer.remaining(); // seconds on this trip, map time excluded
   const bumped = () => player.bumps - trip.bumps;
   // Time limits for the speed bonus, from the shortest way to the door.
-  const limits = (best) => ({ quick: best / 210 + 1, steady: best / 150 + 2 });
+  const limits = (best) => ({ quick: Math.max(0, best - REACH) / 210 + 0.5, steady: best / 150 + 2 });
   const door = (place) => [place.x + place.w / 2, place.y + place.h + 20];
 
   function element(tag, text, className) {
@@ -74,7 +78,8 @@ VM.createMail = (player, map, timer) => {
   function refresh() {
     const waiting = letters.filter((l) => !l.delivered);
     $('bag-count').textContent = collected ? waiting.length : 0;
-    $('remaining-count').textContent = waiting.length + ' of ' + letters.length;
+    $('remaining-count').textContent = waiting.length + ' of ' + letters.length
+      + (rounds > 1 && waiting.length ? ' · Round ' + round() + ' of ' + rounds : '');
     $('score').textContent = score;
     showPerformance();
     $('route-status').textContent = !collected ? 'Collect the mail at the Post Office.'
@@ -85,7 +90,7 @@ VM.createMail = (player, map, timer) => {
 
     const list = $('letter-list');
     list.replaceChildren();
-    for (const letter of collected ? letters : []) {
+    for (const letter of collected ? letters.filter((l) => l.stage <= round()) : []) {
       const item = element('li', '', letter.delivered ? 'done' : '');
       item.append(
         element('strong', (letter.delivered ? '✓ ' : '') + letter.place.id + ' · ' + letter.place.name + ' (' + letter.to + ')'),
@@ -104,12 +109,14 @@ VM.createMail = (player, map, timer) => {
     if (!collected) return;
 
     if (!target) {
-      for (const letter of letters.filter((l) => !l.delivered)) {
+      for (const letter of letters.filter(open)) {
         const pick = element('button', letter.place.id + ' · ' + letter.to + ', ' + letter.place.name, 'choice');
         pick.type = 'button';
         pick.addEventListener('click', () => select(letter));
         box.append(pick);
       }
+      const locked = letters.filter((l) => l.stage > round()).length;
+      if (locked) box.append(element('p', locked + ' more letters unlock when this round is done.'));
       return;
     }
 
@@ -199,13 +206,17 @@ VM.createMail = (player, map, timer) => {
   }
 
   function deliver(letter) {
+    const before = round();
     const bonus = score_(trip, letter.place);
     const par = trip.par[letter.place.id];
     const clean = !bumped() && !trip.hit.size;
     const speed = !clean ? 0 : taken() <= par.quick ? QUICK : taken() <= par.steady ? STEADY : 0;
     const choice = trip.choice[letter.place.id];
     const points = BASE + bonus.short + bonus.safe + choice + speed;
-    results.push({ points, clean, quick: speed === QUICK });
+    results.push({
+      name: letter.to, points, clean, quick: speed === QUICK, walked: trip.walked, seconds: taken(),
+      bumps: bumped(), hazards: trip.hit.size, parts: { Delivery: BASE, 'Route choice': choice, 'Short walk': bonus.short, 'Safe walk': bonus.safe, Speed: speed },
+    });
     score += points;
     letter.delivered = true;
     const done = letters.filter((l) => l.delivered).length;
@@ -222,6 +233,10 @@ VM.createMail = (player, map, timer) => {
     card.hidden = false;
     clearTimeout(cardTimer);
     cardTimer = setTimeout(() => { card.hidden = true; }, all ? 12000 : 6000);
+    if (!all && round() > before) {
+      W.setStage(round());
+      $('confirm-progress').textContent = 'Round ' + round() + ' unlocked: farther houses and more hazards. Press P.';
+    }
     target = chosen = null;
     options = [];
     startTrip();
@@ -255,7 +270,29 @@ VM.createMail = (player, map, timer) => {
     }
   }
 
-  // Ends the round, either with every letter delivered or with the clock at zero.
+  const clockText = (seconds) => Math.floor(seconds / 60) + ':' + String(Math.round(seconds) % 60).padStart(2, '0');
+
+  // The statistics table on the end screen.
+  function showStats() {
+    const sum = (read) => results.reduce((total, r) => total + read(r), 0);
+    const best = [...results].sort((a, b) => b.points - a.points)[0];
+    const rows = [
+      ['Deliveries', results.length + ' of ' + letters.length],
+      ['Time used', clockText(Math.floor(W.seconds - timer.remaining()))],
+      ['Distance walked', paces(sum((r) => r.walked)) + ' paces'],
+      ['Collisions', sum((r) => r.bumps)],
+      ['Hazards hit', sum((r) => r.hazards)],
+      ['Clean deliveries', sum((r) => (r.clean ? 1 : 0))],
+      ['Quick bonuses', sum((r) => (r.quick ? 1 : 0))],
+      ['Best delivery', best ? best.name + ' +' + best.points : 'none'],
+      ...Object.keys(best ? best.parts : {}).map((part) => [part + ' points', sum((r) => r.parts[part])]),
+    ];
+    const table = $('end-stats');
+    table.replaceChildren();
+    for (const [label, value] of rows) table.append(element('dt', label), element('dd', String(value)));
+  }
+
+  // The level is complete only when every letter is delivered. Running out of time fails it.
   function finish(won) {
     over = true;
     timer.stop();
@@ -264,13 +301,14 @@ VM.createMail = (player, map, timer) => {
     map.toggle(false);
     card.hidden = toast.hidden = button.hidden = true;
     const done = letters.filter((l) => l.delivered).length;
-    $('end-title').textContent = won ? '★ All messages delivered!' : "⏰ Time's up!";
+    $('end-title').textContent = won ? '★ Level ' + W.level + ' complete!' : "⏰ Time's up! Level not complete";
     $('end-summary').textContent = done + ' of ' + letters.length + ' messages delivered'
-      + (won ? ' with ' + Math.ceil(timer.remaining()) + ' seconds to spare.' : '.');
-    $('end-score').textContent = 'Score: ' + score;
+      + (won ? ' with ' + Math.ceil(timer.remaining()) + ' seconds to spare.'
+        : '. Still waiting: ' + letters.filter((l) => !l.delivered).map((l) => l.to).join(', ') + '.');
+    $('end-score').textContent = 'Score: ' + score + ' of ' + letters.length * MOST;
+    showStats();
     $('end-performance').textContent = performanceText();
     const passed = won && W.level === 1;
-    if (passed) $('end-title').textContent = '★ Level 1 complete!';
     $('next-level').hidden = !passed;
     $('end-screen').hidden = false;
     $(passed ? 'next-level' : 'play-again').focus();
@@ -287,6 +325,11 @@ VM.createMail = (player, map, timer) => {
     const villager = W.villagers.find(reached);
     if (!villager) { noteShownAt = null; return; }
     const letter = letters.find((l) => l.villager === villager);
+    if (collected && !letter.delivered && letter.stage > round()) {
+      if (noteShownAt !== villager) say(villager.name + ': “Not yet. My letter is in round ' + letter.stage + '.”');
+      noteShownAt = villager;
+      return;
+    }
     if (collected && letter === target && chosen) { deliver(letter); return; }
     if (noteShownAt === villager || letter.delivered) return;
     noteShownAt = villager;
@@ -332,8 +375,8 @@ VM.createMail = (player, map, timer) => {
   function draw(c, time) {
     const bounce = Math.sin(time * 3) * 5;
     if (!collected) { envelope(c, W.mailPoint.x, W.mailPoint.y - 92 + bounce); return; }
-    for (const { villager: v, delivered } of letters) {
-      if (!delivered) envelope(c, v.x, v.y - 86 + bounce);
+    for (const { villager: v, delivered, stage } of letters) {
+      if (!delivered) { if (stage <= round()) envelope(c, v.x, v.y - 86 + bounce); }
       else {
         // A heart for a happy villager.
         const y = v.y - 76 + bounce * 0.4;
@@ -352,7 +395,7 @@ VM.createMail = (player, map, timer) => {
   }
 
   // A destination is pending once its letter is in the bag and not yet handed over.
-  const isPending = (id) => collected && letters.some((l) => l.place.id === id && !l.delivered);
+  const isPending = (id) => collected && letters.some((l) => l.place.id === id && open(l));
   // Until the mail is collected the map labels every destination; after that only pending ones.
   const showOnMap = (id) => !collected || isPending(id);
   const next = () => ({ letter: target, route: chosen });

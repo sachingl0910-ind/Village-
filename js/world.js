@@ -11,7 +11,7 @@ VM.World = (() => {
   // Delivery destinations have an id, a name and their own roof colour. The rest are cottages.
   const house = (x, y, w, h, wall, roof, extra) => ({ x, y, w, h, wall, roof, ...extra });
   const place = (id, name, type) => ({ id, name, type, sign: name.toUpperCase() });
-  const hazard = (type, name, x, y, r, warning) => ({ type, name, x, y, r, warning });
+  const hazard = (type, name, x, y, r, warning, stage = 1) => ({ type, name, x, y, r, warning, stage });
   const spots = (list) => list.map(([x, y]) => ({ x, y }));
 
   // ---------- Level 1: a small village for learning the job ----------
@@ -56,7 +56,7 @@ VM.World = (() => {
 
   // ---------- Level 2: the full village ----------
   const bigVillage = () => ({
-    seconds: 120,
+    seconds: 180,
     width: 2400,
     height: 1800,
     bounds: { left: 150, top: 160, right: 2250, bottom: 1690 },
@@ -76,7 +76,7 @@ VM.World = (() => {
       houses: [
       // North row
       house(230, 175, 180, 185, '#f6efe0', '#8b8f99', place(8, 'Windmill', 'mill')),
-      house(620, 185, 190, 170, '#f6d9c4', '#8d7a62'),
+      house(620, 185, 190, 170, '#f6d9c4', '#c2477a', place(11, 'Tailor')),
       house(940, 175, 200, 185, '#f4f1ea', '#5d6b8a', place(3, 'Chapel', 'chapel')),
       house(1350, 175, 240, 180, '#f8ecc4', '#d98a1f', place(6, 'School')),
       house(1740, 185, 180, 170, '#dbe8cf', '#8d7a62'),
@@ -85,8 +85,8 @@ VM.World = (() => {
       house(520, 615, 200, 190, '#f3dfb6', '#c2452d', place(2, 'Bakery')),
       house(805, 610, 210, 195, '#e9eef2', '#2f68b0', place(1, 'Post Office')),
       house(1395, 605, 230, 200, '#efe3c8', '#8a3f7d', place(4, 'Inn')),
-      house(1710, 630, 185, 175, '#e9eef2', '#8d7a62'),
-      house(2045, 635, 175, 170, '#f4d0c8', '#8d7a62'),
+      house(1710, 630, 185, 175, '#e9eef2', '#4b4a9e', place(12, 'Library')),
+      house(2045, 635, 175, 170, '#f4d0c8', '#d4b21c', place(13, 'Beekeeper')),
       // Above South Road
       house(175, 1085, 190, 185, '#f6e3b4', '#a8791c', place(9, 'Farmhouse')),
       house(540, 1095, 190, 175, '#dbe8cf', '#8d7a62'),
@@ -114,22 +114,25 @@ VM.World = (() => {
       [2, 'Marta', ['#e9855b', '#7a4a2a', '#ffffff'], 'The flour cart arrives on Monday.', 'Monday! I will warm up the ovens.'],
       [3, 'Brother Aldo', ['#7a5a48', '#b9b2a6', null], 'The new bell rope is ready.', 'At last, the bell can ring again.'],
       [4, 'Rosa', ['#b4548f', '#3a2418', null], 'Please save two rooms for Friday.', 'Two rooms, with fresh sheets. Done!'],
-      [5, 'Bram', ['#5f6472', '#2b2b2b', '#8a5a32'], 'Four horseshoes needed by noon.', 'By noon? I had better light the forge.'],
-      [6, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.'],
+      [5, 'Bram', ['#5f6472', '#2b2b2b', '#8a5a32'], 'Four horseshoes needed by noon.', 'By noon? I had better light the forge.', 2],
+      [6, 'Miss Ivy', ['#4f8f8b', '#c0672f', null], 'The chalk and slates have shipped.', 'The children will be delighted.', 2],
       [7, 'Sage', ['#6fa352', '#e8d9a0', '#8d6bb0'], 'Could you spare some mint tea?', 'Of course. I picked it this morning.'],
-      [8, 'Old Piet', ['#8b8f99', '#e8e8e8', '#4a5a78'], 'Strong winds are due this week.', 'Good! The sails will turn all week.'],
-      [9, 'Hattie Hollin', ['#d1a13b', '#8a4b24', '#e6cf7a'], 'Your seed order is in.', 'Just in time for planting.'],
-      [10, 'Finn', ['#2f8f9e', '#5a3a22', '#e8b23c'], 'The inn would like six trout.', 'Six trout! Off to the pond I go.'],
+      [8, 'Old Piet', ['#8b8f99', '#e8e8e8', '#4a5a78'], 'Strong winds are due this week.', 'Good! The sails will turn all week.', 3],
+      [9, 'Hattie Hollin', ['#d1a13b', '#8a4b24', '#e6cf7a'], 'Your seed order is in.', 'Just in time for planting.', 3],
+      [10, 'Finn', ['#2f8f9e', '#5a3a22', '#e8b23c'], 'The inn would like six trout.', 'Six trout! Off to the pond I go.', 3],
+      [11, 'Nell', ['#c2477a', '#1f1410', null], 'Your blue thread has arrived.', 'Now I can finish the wedding coat.', 2],
+      [12, 'Mr Quill', ['#4b4a9e', '#d9d4c8', '#2b2b2b'], 'Two books are overdue at the school.', 'I shall remind them politely.', 2],
+      [13, 'Bea', ['#d4b21c', '#6b3a1c', '#fff1cc'], 'The baker wants three jars of honey.', 'Fresh from the hive this week!', 3],
     ],
     hazards: [
       hazard('geese', 'geese', 1355, 900, 55, 'Hissing geese! Safety bonus reduced.'),
       hazard('cart', 'broken cart', 1200, 640, 52, 'You squeeze past a broken cart. Safety bonus reduced.'),
-      hazard('mud', 'mud', 900, 420, 47, 'Deep mud! Safety bonus reduced.'),
-      hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! Safety bonus reduced.'),
-      hazard('mud', 'mud', 765, 1150, 28, 'Deep mud! Safety bonus reduced.'),
-      hazard('cart', 'broken cart', 1980, 660, 47, 'You squeeze past a broken cart. Safety bonus reduced.'),
-      hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.'),
-      hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.'),
+      hazard('mud', 'mud', 900, 420, 47, 'Deep mud! Safety bonus reduced.', 2),
+      hazard('dog', 'grumpy dog', 1075, 1360, 47, 'A grumpy dog! Safety bonus reduced.', 2),
+      hazard('mud', 'mud', 765, 1150, 28, 'Deep mud! Safety bonus reduced.', 3),
+      hazard('cart', 'broken cart', 1980, 660, 47, 'You squeeze past a broken cart. Safety bonus reduced.', 3),
+      hazard('geese', 'geese', 1660, 640, 28, 'Hissing geese! Safety bonus reduced.', 2),
+      hazard('dog', 'grumpy dog', 420, 1130, 47, 'A grumpy dog! Safety bonus reduced.', 3),
     ],
     labels: [
       ['North Road', 1010, 420], ['Market Road', 600, 900], ['South Road', 1420, 1360],
@@ -139,7 +142,11 @@ VM.World = (() => {
   });
 
   const layout = levelId === 2 ? bigVillage() : tutorialVillage();
-  const { width, height, square, pond, field, bounds, roads, houses, fountain, well, lamps, benches, mailboxes, mailPoint, hazards } = layout;
+  const { width, height, square, pond, field, bounds, roads, houses, fountain, well, lamps, benches, mailboxes, mailPoint } = layout;
+  // Only the hazards for the current delivery round are out on the roads.
+  const hazards = [];
+  const setStage = (stage) => hazards.splice(0, hazards.length, ...layout.hazards.filter((h) => h.stage <= stage));
+  setStage(1);
   const destinations = houses.filter((h) => h.id).sort((a, b) => a.id - b.id);
 
   // Footpaths: the level's own lanes, then a doorstep path from each house to the road below it.
@@ -151,9 +158,9 @@ VM.World = (() => {
   ];
 
   // One villager beside each delivery door (the Post Office, id 1, is where mail starts).
-  const villagers = layout.villagers.map(([id, name, [shirt, hair, hat], message, thanks]) => {
+  const villagers = layout.villagers.map(([id, name, [shirt, hair, hat], message, thanks, stage = 1]) => {
     const place = destinations.find((d) => d.id === id);
-    return { id, name, shirt, hair, hat, message, thanks, place, x: place.x + place.w / 2 + 46, y: place.y + place.h + 12 };
+    return { id, name, shirt, hair, hat, message, thanks, stage, place, x: place.x + place.w / 2 + 46, y: place.y + place.h + 12 };
   });
 
   // Fence around the farm field, with a gate gap on the top edge.
@@ -333,7 +340,7 @@ VM.World = (() => {
   }
 
   return {
-    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, fountain, well,
+    width, height, bounds, square, pond, field, roads, paths, houses, destinations, mailPoint, villagers, hazards, setStage, fountain, well,
     lamps, benches, mailboxes, fences, trees, flowers, tufts, bushes,
     spawn: layout.spawn, level: levelId, seconds: layout.seconds, labels: layout.labels,
     makeRandom, isBlocked, resolve, placeName,
